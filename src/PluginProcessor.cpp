@@ -1,0 +1,495 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
+#include "PluginProcessor.h"
+#include "PanelDialog.h"
+#include "PluginEditor.h"
+
+using namespace pt;
+
+/* ------------------------------------------------------------------------------- parameters --- */
+juce::AudioProcessorValueTreeState::ParameterLayout Problem12Processor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    for (int l = 0; l < 2; l++) {
+        auto group = std::make_unique<juce::AudioProcessorParameterGroup>(l ? "layerB" : "layerA", l ? "Layer B" : "Layer A", " | ");
+        for (int p = 0; p < NLAYER; p++) {
+            const ParamDef &d = LAYER[p];
+            juce::String name = juce::String(l ? "B " : "A ") + d.name;
+            group->addChild(std::make_unique<juce::AudioParameterInt>(
+                juce::ParameterID{layerId(l, p), 1}, name, d.lo, d.hi, d.def,
+                juce::AudioParameterIntAttributes().withStringFromValueFunction([p](int v, int) {
+                    char t[32];
+                    paramText(p, v, t, sizeof t);
+                    return juce::String(t);
+                })));
+        }
+        layout.add(std::move(group));
+    }
+    for (int p = 0; p < NPROGRAM; p++) {
+        const ParamDef &d = PROGRAM[p];
+        layout.add(std::make_unique<juce::AudioParameterInt>(
+            juce::ParameterID{d.id, 1}, d.name, d.lo, d.hi, d.def,
+            juce::AudioParameterIntAttributes().withStringFromValueFunction([p](int v, int) {
+                const ParamDef &q = PROGRAM[p];
+                if (q.kind == K_CHOICE)
+                    return juce::String(q.choice[juce::jlimit(q.lo, q.hi, v)]);
+                static const char *const N[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+                return juce::String(N[v % 12]) + juce::String(v / 12 - 2);
+            })));
+    }
+    layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"voices", 1}, "Voices",
+                                                            juce::StringArray{"6 Voices", "12 Voices"}, 1));
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"host_sync", 1}, "Host Sync", true));
+    layout.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"quality", 1}, "Quality",
+                                                            juce::StringArray{"ECO (1x)", "HIGH (2x)"}, 1));
+    layout.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"transpose", 1}, "Transpose", -2, 2, 0));
+    layout.add(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID{"volume", 1}, "Master Volume", juce::NormalisableRange<float>(0.0f, 1.0f), 0.7f,
+        juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) {
+            return v <= 0.0001f ? juce::String("-inf") : juce::String(20.0f * std::log10(v * v * 2.0f), 1) + " dB";
+        })));
+    return layout;
+}
+
+Problem12Processor::Problem12Processor()
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts(*this, nullptr, "PROBLEM12", createLayout())
+{
+    for (int l = 0; l < 2; l++)
+        for (int p = 0; p < NLAYER; p++)
+            lparam[l][p] = apvts.getParameter(layerId(l, p));
+    for (int p = 0; p < NPROGRAM; p++)
+        pparam[p] = apvts.getParameter(PROGRAM[p].id);
+    loadUserPrograms();
+    live = FACTORY[0];
+    applyProgram(FACTORY[0], true);
+}
+
+int Problem12Processor::value(int l, int p) const { return (int)std::lround(lparam[l][p]->convertFrom0to1(lparam[l][p]->getValue())); }
+int Problem12Processor::progValue(int p) const { return (int)std::lround(pparam[p]->convertFrom0to1(pparam[p]->getValue())); }
+void Problem12Processor::setValue(int l, int p, int v)
+{
+    auto *q = lparam[l][p];
+    v = juce::jlimit(LAYER[p].lo, LAYER[p].hi, v);
+    q->beginChangeGesture();
+    q->setValueNotifyingHost(q->convertTo0to1((float)v));
+    q->endChangeGesture();
+}
+void Problem12Processor::setProgValue(int p, int v)
+{
+    auto *q = pparam[p];
+    q->beginChangeGesture();
+    q->setValueNotifyingHost(q->convertTo0to1((float)juce::jlimit(PROGRAM[p].lo, PROGRAM[p].hi, v)));
+    q->endChangeGesture();
+}
+
+void Problem12Processor::command(Cmd c, int a)
+{
+    /* the layer tools act on the parameters (the host hears of them); the rest at the next block */
+    if (c == C_COPY_AB || c == C_COPY_BA || c == C_SWAP) {
+        for (int i = 0; i < NLAYER; i++) {
+            int va = value(0, i), vb = value(1, i);
+            if (c == C_COPY_AB)
+                setValue(1, i, va);
+            else if (c == C_COPY_BA)
+                setValue(0, i, vb);
+            else {
+                setValue(0, i, vb);
+                setValue(1, i, va);
+            }
+        }
+        return;
+    }
+    int s1, n1, s2, n2;
+    fifo.prepareToWrite(1, s1, n1, s2, n2);
+    if (n1 > 0)
+        cmds[(size_t)s1] = {(int)c, a};
+    else if (n2 > 0)
+        cmds[(size_t)s2] = {(int)c, a};
+    fifo.finishedWrite(n1 + n2);
+}
+
+/* ------------------------------------------------------------------------------- programs --- */
+void Problem12Processor::applyProgram(const Program &p, bool toHost)
+{
+    {
+        juce::SpinLock::ScopedLockType lock(progLock);
+        pending = p;
+        live = p;
+    }
+    pendingSet.store(true);
+    if (toHost) {
+        for (int l = 0; l < 2; l++)
+            for (int i = 0; i < NLAYER; i++) {
+                auto *q = lparam[l][i];
+                q->setValueNotifyingHost(q->convertTo0to1((float)p.layer[l][i]));
+            }
+        for (int i = 0; i < NPROGRAM; i++)
+            if (i != G_EDIT_B)
+                pparam[i]->setValueNotifyingHost(pparam[i]->convertTo0to1((float)p.prog[i]));
+    }
+}
+
+void Problem12Processor::setCurrentProgram(int index)
+{
+    if (index < 0 || index >= programCount())
+        return;
+    program = index;
+    compare = false;
+    applyProgram(index < NFACTORY ? FACTORY[index] : userPrograms[(size_t)(index - NFACTORY)], true);
+    updateHostDisplay(ChangeDetails().withProgramChanged(true));
+}
+
+const juce::String Problem12Processor::getProgramName(int index)
+{
+    if (index >= 0 && index < NFACTORY)
+        return juce::String(FACTORY[index].name);
+    if (index >= NFACTORY && index < programCount())
+        return juce::String(userPrograms[(size_t)(index - NFACTORY)].name);
+    return {};
+}
+
+juce::String Problem12Processor::programName() const
+{
+    juce::SpinLock::ScopedLockType lock(progLock);
+    return juce::String(live.name);
+}
+void Problem12Processor::setProgramName(const juce::String &n)
+{
+    juce::SpinLock::ScopedLockType lock(progLock);
+    std::snprintf(live.name, NAME_LEN, "%s", n.substring(0, NAME_LEN - 1).toRawUTF8());
+}
+
+Program Problem12Processor::currentProgram() const
+{
+    Program p;
+    {
+        juce::SpinLock::ScopedLockType lock(progLock);
+        p = live;
+    }
+    for (int l = 0; l < 2; l++)
+        for (int i = 0; i < NLAYER; i++)
+            p.layer[l][i] = (int16_t)value(l, i);
+    for (int i = 0; i < NPROGRAM; i++)
+        p.prog[i] = (int16_t)progValue(i);
+    return p;
+}
+
+void Problem12Processor::setCompare(bool on)
+{
+    if (on == compare)
+        return;
+    if (on) {
+        editKept = currentProgram();
+        compare = true;
+        applyProgram(program < NFACTORY ? FACTORY[program] : userPrograms[(size_t)(program - NFACTORY)], true);
+    } else {
+        compare = false;
+        applyProgram(editKept, true);
+    }
+}
+
+juce::File Problem12Processor::programFolder()
+{
+    return pdlg::docsOrAppData().getChildFile("PROBLEM 12").getChildFile("Programs");
+}
+
+void Problem12Processor::programToXml(const Program &p, juce::XmlElement &x)
+{
+    x.setAttribute("name", juce::String(p.name));
+    x.setAttribute("version", 1);
+    for (int l = 0; l < 2; l++)
+        for (int i = 0; i < NLAYER; i++)
+            x.setAttribute(layerId(l, i), (int)p.layer[l][i]);
+    for (int i = 0; i < NPROGRAM; i++)
+        x.setAttribute(PROGRAM[i].id, (int)p.prog[i]);
+}
+
+bool Problem12Processor::programFromXml(const juce::XmlElement &x, Program &p)
+{
+    programInit(p);
+    std::snprintf(p.name, NAME_LEN, "%s", x.getStringAttribute("name", "Program").substring(0, NAME_LEN - 1).toRawUTF8());
+    for (int l = 0; l < 2; l++)
+        for (int i = 0; i < NLAYER; i++)
+            p.layer[l][i] = (int16_t)juce::jlimit(LAYER[i].lo, LAYER[i].hi, x.getIntAttribute(layerId(l, i), LAYER[i].def));
+    for (int i = 0; i < NPROGRAM; i++)
+        p.prog[i] = (int16_t)juce::jlimit(PROGRAM[i].lo, PROGRAM[i].hi, x.getIntAttribute(PROGRAM[i].id, PROGRAM[i].def));
+    return true;
+}
+
+void Problem12Processor::loadUserPrograms()
+{
+    userPrograms.clear();
+    userGroup.clear();
+    auto folder = programFolder();
+    auto load = [&](const juce::File &dir, const juce::String &group) {
+        auto files = dir.findChildFiles(juce::File::findFiles, false, juce::String("*") + FILE_EXT);
+        files.sort();
+        for (auto &f : files)
+            if (auto xml = juce::XmlDocument::parse(f))
+                if (xml->hasTagName("PROBLEM12PROGRAM")) {
+                    Program p;
+                    if (programFromXml(*xml, p)) {
+                        userPrograms.push_back(p);
+                        userGroup.push_back(group);
+                    }
+                }
+    };
+    load(folder, {});
+    auto dirs = folder.findChildFiles(juce::File::findDirectories, false);
+    dirs.sort();
+    for (auto &d : dirs)
+        load(d, d.getFileName());
+}
+
+int Problem12Processor::writeProgram(const juce::String &name)
+{
+    auto clean = name.trim().substring(0, NAME_LEN - 1);
+    if (clean.isEmpty())
+        return -1;
+    Program p = currentProgram();
+    std::snprintf(p.name, NAME_LEN, "%s", clean.toRawUTF8());
+    juce::XmlElement xml("PROBLEM12PROGRAM");
+    programToXml(p, xml);
+    auto folder = programFolder();
+    folder.createDirectory();
+    if (!xml.writeTo(folder.getChildFile(juce::File::createLegalFileName(clean) + FILE_EXT)))
+        return -1;
+    setProgramName(clean);
+    loadUserPrograms();
+    for (size_t i = 0; i < userPrograms.size(); i++)
+        if (juce::String(userPrograms[i].name) == clean && userGroup[i].isEmpty()) {
+            program = NFACTORY + (int)i;
+            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+            return program;
+        }
+    return -1;
+}
+
+/* ------------------------------------------------------------------------------- the block --- */
+bool Problem12Processor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+}
+
+void Problem12Processor::prepareToPlay(double sampleRate, int)
+{
+    uiMidi.reset(sampleRate);
+    engine.setQuality(apvts.getRawParameterValue("quality")->load() > 0.5f ? 1 : 0);
+    sentQuality = engine.quality();
+    engine.prepare(sampleRate);
+    Program cur = currentProgram();
+    {
+        juce::SpinLock::ScopedLockType lock(progLock);
+        pending = cur;
+    }
+    pendingSet.store(true);
+    sentVoices = -1;
+    lastGain = -1.0f;
+}
+
+void Problem12Processor::handleMidi(const juce::MidiMessage &m)
+{
+    int tr = (int)std::lround(apvts.getRawParameterValue("transpose")->load()) * 12;
+    if (m.isNoteOn())
+        engine.noteOn(juce::jlimit(0, 127, m.getNoteNumber() + tr), m.getFloatVelocity());
+    else if (m.isNoteOff()) {
+        engine.noteOff(juce::jlimit(0, 127, m.getNoteNumber() + tr));
+    } else if (m.isPitchWheel())
+        engine.bend((float)(m.getPitchWheelValue() - 8192) / 8192.0f);
+    else if (m.isChannelPressure())
+        engine.pressure((float)m.getChannelPressureValue() / 127.0f);
+    else if (m.isAftertouch())
+        engine.pressure((float)m.getAfterTouchValue() / 127.0f);
+    else if (m.isSustainPedalOn() || m.isSustainPedalOff())
+        engine.sustain(m.isSustainPedalOn());
+    else if (m.isController()) {
+        int cc = m.getControllerNumber();
+        float v = (float)m.getControllerValue() / 127.0f;
+        switch (cc) {
+        case 1: engine.modWheel(v); break;
+        case 2: engine.breath(v); break;
+        case 4: engine.foot(v); break;
+        case 11: engine.expression(v); break;
+        case 16: engine.slider(0, v, -1.0f); break;     /* the touch sliders: position 16, 17; pressure 18, 19 */
+        case 17: engine.slider(1, v, -1.0f); break;
+        case 18: engine.slider(0, -1.0f, v); break;
+        case 19: engine.slider(1, -1.0f, v); break;
+        case 74:                                      /* brightness: around where the LPF knob is, never instead of it */
+            engine.brightness(((float)m.getControllerValue() - 64.0f) / 64.0f);
+            break;
+        case 120: engine.panic(); break;
+        case 123: engine.allOff(); break;
+        case 121:
+            engine.bend(0.0f);
+            engine.modWheel(0.0f);
+            engine.pressure(0.0f);
+            engine.sustain(false);
+            engine.brightness(0.0f);
+            break;
+        default: break;
+        }
+    } else if (m.isAllNotesOff() || m.isAllSoundOff())
+        engine.allOff();
+}
+
+void Problem12Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    float *L = buffer.getWritePointer(0), *R = buffer.getWritePointer(buffer.getNumChannels() > 1 ? 1 : 0);
+
+    int q = apvts.getRawParameterValue("quality")->load() > 0.5f ? 1 : 0;
+    if (q != sentQuality) {
+        engine.setQuality(q);
+        sentQuality = q;
+    }
+    if (pendingSet.exchange(false)) {
+        Program p;
+        {
+            juce::SpinLock::ScopedLockType lock(progLock);
+            p = pending;
+        }
+        engine.setProgram(p);
+        for (int l = 0; l < 2; l++)
+            for (int i = 0; i < NLAYER; i++)
+                sentL[l][i] = p.layer[l][i];
+        for (int i = 0; i < NPROGRAM; i++)
+            sentP[i] = p.prog[i];
+    }
+    for (int l = 0; l < 2; l++)
+        for (int i = 0; i < NLAYER; i++) {
+            int v = (int)std::lround(lparam[l][i]->convertFrom0to1(lparam[l][i]->getValue()));
+            if (v != sentL[l][i]) {
+                engine.setParam(l, i, v);
+                sentL[l][i] = (int16_t)v;
+            }
+        }
+    for (int i = 0; i < NPROGRAM; i++) {
+        int v = progValue(i);
+        if (v != sentP[i]) {
+            engine.setProgramParam(i, v);
+            sentP[i] = (int16_t)v;
+        }
+    }
+    int voices = apvts.getRawParameterValue("voices")->load() > 0.5f ? 12 : 6;
+    if (voices != sentVoices) {
+        engine.setVoices(voices);
+        sentVoices = voices;
+    }
+    {
+        int s1, n1, s2, n2;
+        fifo.prepareToRead(fifo.getNumReady(), s1, n1, s2, n2);
+        auto run = [&](const Command &c) {
+            if (c.c == C_HOLD)
+                engine.hold(c.a != 0);
+            else if (c.c == C_PANIC)
+                engine.panic();
+        };
+        for (int i = 0; i < n1; i++)
+            run(cmds[(size_t)(s1 + i)]);
+        for (int i = 0; i < n2; i++)
+            run(cmds[(size_t)(s2 + i)]);
+        fifo.finishedRead(n1 + n2);
+    }
+
+    bool sync = apvts.getRawParameterValue("host_sync")->load() > 0.5f;
+    double bpm = 120.0, ppq = 0.0;
+    bool playing = false;
+    if (auto *ph = getPlayHead())
+        if (auto pos = ph->getPosition()) {
+            if (auto b = pos->getBpm())
+                bpm = *b;
+            playing = pos->getIsPlaying();
+            if (auto qq = pos->getPpqPosition())
+                ppq = *qq;
+        }
+    engine.host(playing, ppq, bpm, sync);
+
+    uiMidi.removeNextBlockOfMessages(midi, n);
+    keyboardState.processNextMidiBuffer(midi, 0, n, true);
+
+    int done = 0;
+    for (const auto meta : midi) {
+        int at = juce::jlimit(0, n, meta.samplePosition);
+        if (at > done) {
+            engine.render(L + done, R + done, at - done);
+            done = at;
+        }
+        handleMidi(meta.getMessage());
+    }
+    if (n > done)
+        engine.render(L + done, R + done, n - done);
+
+    for (int v = 0; v < MAXV; v++) {
+        voiceLevel[v].store(engine.voiceLevel(v), std::memory_order_relaxed);
+        voiceLayer[v].store(engine.voiceLayer(v), std::memory_order_relaxed);
+    }
+    for (int l = 0; l < 2; l++) {
+        beatLed[l].store(engine.clockBeat(l), std::memory_order_relaxed);
+        for (int k = 0; k < 4; k++)
+            lfoNow[l][k].store(engine.lfoValue(l, k), std::memory_order_relaxed);
+    }
+    bpmNow.store(engine.bpmNow(0), std::memory_order_relaxed);
+    holdNow.store(engine.holding(), std::memory_order_relaxed);
+
+    float vol = apvts.getRawParameterValue("volume")->load();
+    float gain = vol * vol * 2.0f;
+    if (lastGain < 0.0f)
+        lastGain = gain;
+    buffer.applyGainRamp(0, 0, n, lastGain, gain);
+    if (buffer.getNumChannels() > 1)
+        buffer.applyGainRamp(1, 0, n, lastGain, gain);
+    lastGain = gain;
+    float pk = 0.0f;
+    for (int i = 0; i < n; i++)
+        pk = juce::jmax(pk, std::fabs(L[i]), std::fabs(R[i]));
+    outLevel.store(juce::jmax(pk, outLevel.load(std::memory_order_relaxed) * 0.9f), std::memory_order_relaxed);
+    for (int c = 2; c < buffer.getNumChannels(); c++)
+        buffer.clear(c, 0, n);
+}
+
+/* ------------------------------------------------------------------------------ state --- */
+void Problem12Processor::getStateInformation(juce::MemoryBlock &destData)
+{
+    auto state = apvts.copyState();
+    state.setProperty("program", program, nullptr);
+    state.setProperty("uiScale", (double)uiScale.load(), nullptr);
+    state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
+    state.setProperty("editLayer", editLayer.load(), nullptr);
+    std::unique_ptr<juce::XmlElement> xml(state.createXml());
+    auto *pg = xml->createNewChildElement("PROBLEM12PROGRAM");
+    programToXml(currentProgram(), *pg);
+    copyXmlToBinary(*xml, destData);
+}
+
+void Problem12Processor::setStateInformation(const void *data, int sizeInBytes)
+{
+    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
+    if (!xml || !xml->hasTagName(apvts.state.getType()))
+        return;
+    Program p;
+    bool hasProg = false;
+    if (auto *pg = xml->getChildByName("PROBLEM12PROGRAM")) {
+        hasProg = programFromXml(*pg, p);
+        xml->removeChildElement(pg, true);
+    }
+    auto state = juce::ValueTree::fromXml(*xml);
+    program = (int)state.getProperty("program", 0);
+    uiScale = (float)(double)state.getProperty("uiScale", 0.9);
+    uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
+    editLayer = (int)state.getProperty("editLayer", 0);
+    apvts.replaceState(state);
+    if (hasProg) {
+        for (int l = 0; l < 2; l++)
+            for (int i = 0; i < NLAYER; i++)
+                p.layer[l][i] = (int16_t)value(l, i);
+        for (int i = 0; i < NPROGRAM; i++)
+            p.prog[i] = (int16_t)progValue(i);
+        applyProgram(p, false);
+    }
+}
+
+juce::AudioProcessorEditor *Problem12Processor::createEditor() { return new Problem12Editor(*this); }
+
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new Problem12Processor(); }

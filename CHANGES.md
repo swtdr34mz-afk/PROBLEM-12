@@ -1,0 +1,15 @@
+# PROBLEM 12 – changes
+
+The newest first. To release a new version: raise the number in VERSION and put its notes here under
+"## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
+downloads are built into it, and the website and the Discord post follow.
+
+## 1.0.0
+The first PROBLEM 12: a 12-voice bi-timbral hybrid synth in the manner of the Prophet 12 desktop module.
+- Four oscillators per voice: sawtooth, pulse, triangle and sine (SHAPE MOD shapes each), twelve wavetables that morph toward WAVE LEFT and WAVE RIGHT, red, white and violet noise. FM (exponential or DX-style linear), AM and hard sync in the oscillators' ring, a sine sub octave, slop, glide per oscillator.
+- CHARACTER: Girth, Air, Hack, Decimation, Drive. A tuned FEEDBACK loop that follows the keys.
+- A Curtis-style low-pass (4-pole, self-oscillating, or 2-pole), a resonant high-pass, the VCA, four delays per voice, distortion per layer.
+- Four envelopes with REPEAT, four LFOs (eight shapes, phase, slew, sync), sixteen mod slots (the oscillators as sources at audio rate), unison, glide, the arpeggiator, STACK and SPLIT.
+- The desktop module's panel: select a section, its parameters come to the display, the four soft knobs edit them; the display draws the waveform, the filter curves, the envelopes, the delays, the LFOs and the mod matrix. Right-click any knob or value for MIDI learn. CC 74 moves the cutoff around the knob.
+- 20 factory programs.
+- VST3 for Windows, the Mac and Linux, AU, LV2, a standalone app on the Mac and Linux, and the MPC.

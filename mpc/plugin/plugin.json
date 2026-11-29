@@ -1,0 +1,17 @@
+{
+  "name": "PROBLEM 12",
+  "manufacturer": "swtdr34mz",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "Pb12",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/problem-12-arm32.so",
+  "file64": "VST/problem-12-arm64.so",
+  "description": "PROBLEM 12: a 12-voice bi-timbral hybrid poly in the style of the Prophet 12. Four oscillators per voice (saw, pulse, triangle, sine, twelve wavetables, three noises) with FM, AM and sync, the character section, a tuned feedback loop, a Curtis-style low-pass and a high-pass, four envelopes, four LFOs, sixteen mod slots, four delays per voice, distortion, unison and the arpeggiator. The same engine as the PROBLEM 12 VST3.",
+  "author": "swtdr34mz",
+  "url": "https://github.com/swtdr34mz-afk/PROBLEM-12",
+  "license": "MPL-2.0"
+}
