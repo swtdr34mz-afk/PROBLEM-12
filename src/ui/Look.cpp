@@ -449,18 +449,19 @@ void drawWear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::
                 return false;
         return true;
     };
-    /* round the knobs played most: the coat polished in a ring, fine circular scratches from the fingers */
+    /* round the knobs played most: the coat a hair polished close round the knob, a few faint circular scratches
+     * from the fingers (only just there: seen when the light catches them) */
     for (auto c : played) {
-        float rr = 36.0f + rnd.nextFloat() * 10.0f;
-        ColourGradient cg(Colours::white.withAlpha(0.0f), c.x, c.y, Colours::white.withAlpha(0.0f), c.x + rr * 1.5f, c.y, true);
-        cg.addColour(0.66, Colours::white.withAlpha(0.03f + 0.02f * rnd.nextFloat()));
+        float rr = 30.0f + rnd.nextFloat() * 6.0f;
+        ColourGradient cg(Colours::white.withAlpha(0.0f), c.x, c.y, Colours::white.withAlpha(0.0f), c.x + rr * 1.25f, c.y, true);
+        cg.addColour(0.72, Colours::white.withAlpha(0.008f + 0.008f * rnd.nextFloat()));
         g.setGradientFill(cg);
-        g.fillEllipse(Rectangle<float>(rr * 3.0f, rr * 3.0f).withCentre(c));
-        for (int k = 0; k < 30; k++) {
-            float a0 = rnd.nextFloat() * 6.283f, len = 0.3f + rnd.nextFloat() * 1.0f, rad = rr * (0.85f + rnd.nextFloat() * 0.55f);
+        g.fillEllipse(Rectangle<float>(rr * 2.5f, rr * 2.5f).withCentre(c));
+        for (int k = 0; k < 8; k++) {
+            float a0 = rnd.nextFloat() * 6.283f, len = 0.2f + rnd.nextFloat() * 0.5f, rad = rr * (0.85f + rnd.nextFloat() * 0.3f);
             Path p;
             p.addCentredArc(c.x, c.y, rad, rad, 0.0f, a0, a0 + len, true);
-            g.setColour(Colour(0xffd4d0c8).withAlpha(0.04f + 0.06f * rnd.nextFloat()));
+            g.setColour(Colour(0xffd4d0c8).withAlpha(0.015f + 0.025f * rnd.nextFloat()));
             g.strokePath(p, PathStrokeType(px));
         }
     }
