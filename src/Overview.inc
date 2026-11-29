@@ -10,76 +10,36 @@
 namespace
 {
 /* ----------------------------------------------------------------------------- a fader --- */
-/* a black plastic cap on a slot: a line across its middle, ribs either side of it, each one a little different (its
- * seed): a shade lighter or darker, worn shiny at its front edge, a speck of dust in a rib */
-void drawFaderCap(juce::Graphics &g, juce::Rectangle<float> cap, int seed, bool down)
-{
-    using namespace juce;
-    Random rnd(seed * 977 + 31);
-    const float tint = 0.92f + 0.16f * rnd.nextFloat();
-    const float rad = 2.6f;
-    /* its shadow, away from the lamp (above, to the right) */
-    g.setColour(Colours::black.withAlpha(0.55f));
-    g.fillRoundedRectangle(cap.translated(-1.8f, 3.2f).expanded(1.0f, 0.5f), rad + 1.0f);
-    g.setColour(Colours::black.withAlpha(0.25f));
-    g.fillRoundedRectangle(cap.translated(-3.0f, 5.0f).expanded(1.5f, 1.0f), rad + 2.0f);
-    auto c = cap.translated(0.0f, down ? 0.6f : 0.0f);
-    /* the body: its sides darker, its top catching the lamp */
-    g.setGradientFill(ColourGradient(Colour(0xff34353a).withMultipliedBrightness(tint), c.getX(), c.getY(),
-                                     Colour(0xff0d0d0f), c.getX(), c.getBottom(), false));
-    g.fillRoundedRectangle(c, rad);
-    auto top = c.reduced(2.0f, 2.4f);
-    g.setGradientFill(ColourGradient(Colour(0xff2c2d31).withMultipliedBrightness(tint), top.getRight(), top.getY(),
-                                     Colour(0xff151518).withMultipliedBrightness(tint), top.getX(), top.getBottom(), false));
-    g.fillRoundedRectangle(top, rad - 1.0f);
-    /* the ribs: a dark groove and a lit edge, either side of the line */
-    const float lineY = top.getCentreY() + (rnd.nextFloat() - 0.5f) * 0.5f;
-    for (int side = -1; side <= 1; side += 2)
-        for (int i = 1; i <= 3; i++) {
-            float y = lineY + (float)side * (2.4f + 2.3f * (float)i);
-            if (y < top.getY() + 1.0f || y > top.getBottom() - 1.0f)
-                continue;
-            g.setColour(Colours::black.withAlpha(0.55f));
-            g.fillRect(top.getX() + 1.5f, y, top.getWidth() - 3.0f, 0.9f);
-            g.setColour(Colours::white.withAlpha(0.07f));
-            g.fillRect(top.getX() + 1.5f, y + 0.9f, top.getWidth() - 3.0f, 0.6f);
-        }
-    /* the white line, a little worn */
-    g.setColour(col::legend.withAlpha(0.88f - 0.12f * rnd.nextFloat()));
-    g.fillRect(top.getX() + 1.0f, lineY - 0.8f, top.getWidth() - 2.0f, 1.6f);
-    /* the front edge rubbed shiny by fingers; the lamp's highlight along the top right */
-    g.setColour(Colours::white.withAlpha(0.05f + 0.06f * rnd.nextFloat()));
-    g.fillRoundedRectangle(c.getX() + 2.0f, c.getBottom() - 2.6f, c.getWidth() - 4.0f, 1.4f, 0.7f);
-    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.28f), c.getRight() - 2.0f, c.getY(), Colours::transparentWhite,
-                                     c.getCentreX() - 4.0f, c.getY() + 2.0f, false));
-    g.fillRect(c.getX() + 2.0f, c.getY() + 0.6f, c.getWidth() - 4.0f, 1.0f);
-    g.setColour(Colours::white.withAlpha(0.06f));
-    g.drawRoundedRectangle(c.reduced(0.4f), rad, 0.8f);
-    /* a speck of dust caught in a rib */
-    if (rnd.nextFloat() < 0.7f) {
-        g.setColour(Colour(0xffcfc8bb).withAlpha(0.35f + 0.3f * rnd.nextFloat()));
-        float dx = top.getX() + 2.0f + rnd.nextFloat() * (top.getWidth() - 4.0f);
-        float dy = lineY + (rnd.nextBool() ? 1.0f : -1.0f) * (4.0f + rnd.nextFloat() * 4.0f);
-        g.fillEllipse(dx, dy, 0.9f + rnd.nextFloat() * 0.7f, 0.8f);
-    }
-}
-
 class Fader : public juce::Component, public Panel::Live
 {
 public:
     using Target = std::function<juce::RangedAudioParameter *()>;
     Fader(Target t, int seed) : target(std::move(t)), seed(seed) {}
     std::function<void()> onTouch;
-    static constexpr float CAP_W = 28.0f, CAP_H = 18.0f;
+    static constexpr float CAP_W = 26.0f, CAP_H = 17.0f, CAP_Z = 8.0f, MARGIN = 6.0f;
 
     juce::Rectangle<float> capAt(float pos) const
     {
         auto r = getLocalBounds().toFloat();
-        float travel = r.getHeight() - CAP_H - 4.0f;
-        float cy = r.getY() + 2.0f + CAP_H * 0.5f + (1.0f - pos) * travel;
+        float travel = r.getHeight() - CAP_H - 2.0f * MARGIN;
+        float cy = r.getY() + MARGIN + CAP_H * 0.5f + (1.0f - pos) * travel;
         return juce::Rectangle<float>(CAP_W, CAP_H).withCentre({r.getCentreX(), cy});
     }
-    void paint(juce::Graphics &g) override { drawFaderCap(g, capAt(juce::jmax(0.0f, shownPos)), seed, dragging); }
+    void paint(juce::Graphics &g) override
+    {
+        /* the cap, rendered once (at this scale) and moved */
+        float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
+        const float padX = 10.0f, padTop = 8.0f, padBottom = 10.0f;
+        if (capImage.isNull() || sc != capScale) {
+            capScale = sc;
+            capImage = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil((CAP_W + 2 * padX) * sc)), juce::jmax(1, (int)std::ceil((CAP_H + padTop + padBottom) * sc)), true);
+            juce::Graphics cg(capImage);
+            cg.addTransform(juce::AffineTransform::scale(sc));
+            drawFaderCapRendered(cg, {padX, padTop, CAP_W, CAP_H}, seed, CAP_Z);
+        }
+        auto cap = capAt(juce::jmax(0.0f, shownPos)).translated(0.0f, dragging ? 0.4f : 0.0f);
+        g.drawImage(capImage, juce::Rectangle<float>(cap.getX() - padX, cap.getY() - padTop, CAP_W + 2 * padX, CAP_H + padTop + padBottom), juce::RectanglePlacement::stretchToFit);
+    }
     void poll() override
     {
         auto *p = target();
@@ -121,7 +81,7 @@ public:
         if (menuClick || !dragging)
             return;
         if (auto *p = target()) {
-            float travel = (float)getHeight() - CAP_H - 4.0f;
+            float travel = (float)getHeight() - CAP_H - 2.0f * MARGIN;
             float d = (startY - e.position.y) / juce::jmax(10.0f, travel) * (e.mods.isShiftDown() ? 0.2f : 1.0f);
             set(p, startPos + d);
         }
@@ -169,8 +129,8 @@ public:
 private:
     float posAt(float y) const
     {
-        float travel = (float)getHeight() - CAP_H - 4.0f;
-        return juce::jlimit(0.0f, 1.0f, 1.0f - (y - 2.0f - CAP_H * 0.5f) / juce::jmax(10.0f, travel));
+        float travel = (float)getHeight() - CAP_H - 2.0f * MARGIN;
+        return juce::jlimit(0.0f, 1.0f, 1.0f - (y - MARGIN - CAP_H * 0.5f) / juce::jmax(10.0f, travel));
     }
     void set(juce::RangedAudioParameter *p, float pos)
     {
@@ -186,7 +146,8 @@ private:
     Target target;
     int seed;
     bool menuClick = false, dragging = false;
-    float shownPos = -1.0f, startPos = 0.0f, startY = 0.0f;
+    float shownPos = -1.0f, startPos = 0.0f, startY = 0.0f, capScale = 0.0f;
+    juce::Image capImage;
 };
 
 const juce::Rectangle<float> OV_BEZEL{766.0f, 96.0f, 326.0f, 130.0f};
@@ -329,9 +290,9 @@ void Panel::buildOverview()
     /* a fader on a layer's parameter: its slot printed, the cap a part */
     auto fader = [&](float cx, float top, float len, std::function<int()> pf, const String &label) {
         auto *f = add<Fader>([this, pf] { return proc.lp(layer(), pf()); }, seed++ * 5 + 1);
-        f->setBounds(Rectangle<float>(Fader::CAP_W + 8.0f, len).withCentre({cx, top + len * 0.5f}).toNearestInt());
+        f->setBounds(Rectangle<float>(Fader::CAP_W + 22.0f, len).withCentre({cx, top + len * 0.5f}).toNearestInt());
         f->onTouch = [touchLayer, pf] { touchLayer(pf()); };
-        print(Print::SLOT, {cx - 2.5f, top + 2.0f + Fader::CAP_H * 0.5f, 5.0f, len - Fader::CAP_H - 4.0f});
+        print(Print::SLOT, {cx - 2.5f, top + Fader::MARGIN + Fader::CAP_H * 0.5f, 5.0f, len - Fader::CAP_H - 2.0f * Fader::MARGIN});
         legend(cx, top + len + 4.0f, label);
     };
     /* a button: a cap of its own size (mini: the small ones in the rows) */

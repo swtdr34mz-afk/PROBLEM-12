@@ -44,6 +44,11 @@ public:
 void drawKnobBody(juce::Graphics &, juce::Rectangle<float> r, int seed, bool soft);
 void drawKnobScale(juce::Graphics &, juce::Rectangle<float> r, bool bipolar);
 void drawKnobPointer(juce::Graphics &, juce::Rectangle<float> r, float pos, bool endless);
+/* where a knob's top shows (it stands up from the panel, seen a little from in front) */
+juce::Point<float> knobTopCentre(juce::Rectangle<float> r, bool soft);
+float knobTopRadius(juce::Rectangle<float> r, bool soft);
+/* a fader's cap at cap (its foot on the panel), height: how far it stands up */
+void drawFaderCapRendered(juce::Graphics &, juce::Rectangle<float> cap, int seed, float height);
 /* a rubber-capped button: light grey, glowing red-orange when lit (dark: the black DISPLAY PROGRAM cap) */
 void drawButton(juce::Graphics &, juce::Rectangle<float> r, bool on, bool down, bool over, int seed, bool dark = false);
 /* a small red LED */
