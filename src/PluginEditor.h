@@ -10,7 +10,12 @@
  * With the mouse: a value on the display drags up and down (SHIFT: finer), the wheel steps it, a double click sets
  * it back, a click on a name opens the list; the program's name opens the programs. A right click on any knob, on a
  * soft knob or on a value: the host's own menu for that parameter (MIDI learn, automation). The display zooms to the
- * whole window: a click on DISPLAY under it. */
+ * whole window: a click on DISPLAY under it.
+ *
+ * FADERS & KNOBS (the button at the top right): a second view, the panel of the Prophet 12 keyboard and more: every
+ * parameter that matters in a DAW on a knob or a fader of its own, all four oscillators and delays at once, the
+ * envelopes on faders, the LFO, ENVELOPE 3/4 and the mod slot chosen with a button. Its display shows the program and
+ * what was touched last; a click on a knob with a list (a shape, a destination) opens the list. DESKTOP VIEW: back. */
 #pragma once
 #include "PluginProcessor.h"
 #include "ui/Look.h"
@@ -70,10 +75,31 @@ public:
         virtual void poll() = 0;
     };
 
+    /* the views */
+    int view() const { return proc.uiView.load(); }
+    void setView(int v);
+    std::function<void(int)> onViewChanged;
+    /* FADERS & KNOBS: the LFO and the aux envelope chosen; what was touched last (its name, its value now) */
+    int ovLfo = 0, ovEnv = 0;
+    juce::String touchName;
+    std::function<juce::String()> touchValue;
+    juce::uint32 touchMs = 0;
+    void touch(const juce::String &name, std::function<juce::String()> value);
+    juce::String layerText(int p, int v) const { return layerField(p, {}).text(v); }
+    struct Print {                               /* (what the FADERS & KNOBS view prints round its controls) */
+        enum Kind { LEGEND, SCALE, SCALE_BI, SLOT, BAR, HEADER } kind;
+        juce::Rectangle<float> r;
+        juce::String text;
+        float size = 11.0f;
+    };
+
 private:
     void timerCallback() override;
     void build();
+    void buildOverview();
     void paintBackground(juce::Graphics &, float sc);
+    void paintDesk(juce::Graphics &, float sc);
+    void paintOverview(juce::Graphics &, float sc);
     Field layerField(int p, const juce::String &label) const;
     Field progField(int p, const juce::String &label) const;
     Field globalField(const char *id, const juce::String &label) const;
@@ -85,6 +111,12 @@ private:
     float backgroundScale = 0.0f;
     juce::Component::SafePointer<juce::AlertWindow> dialog;
     template <class T, class... A> T *add(A &&...a);
+    struct Page : juce::Component {
+        Page() { setInterceptsMouseClicks(false, true); }
+    };
+    Page deskPage, overPage;
+    juce::Component *target = nullptr;           /* (where add() puts what it makes) */
+    std::vector<Print> ovPrint;
 };
 
 class Problem12Editor : public juce::AudioProcessorEditor

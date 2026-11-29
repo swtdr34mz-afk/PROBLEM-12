@@ -67,6 +67,7 @@ public:
     juce::MidiMessageCollector uiMidi;
     std::atomic<float> uiScale{0.9f};
     std::atomic<bool> uiScaleSet{false};
+    std::atomic<int> uiView{0};                 /* the editor's view: 0 the desktop module, 1 FADERS & KNOBS */
     std::atomic<int> editLayer{0};              /* EDIT LAYER B: the panel shows layer B */
 
     juce::String programName() const;

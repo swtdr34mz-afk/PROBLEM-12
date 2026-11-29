@@ -43,6 +43,12 @@ setzt zurück, Klick auf eine Auswahl öffnet die Liste. Klick auf den Programmn
 eigene Sounds (`Dokumente/PROBLEM 12/Programs/`). **Rechtsklick** auf jeden Regler, Soft-Knob oder Wert: das Menü der
 DAW (MIDI Learn, Automation). Klick auf **DISPLAY** unter dem Display: das Display groß.
 
+**Faders & Knobs View** (dunkler Knopf oben rechts): eine zweite Ansicht wie das Panel des Prophet 12 Keyboards –
+alle wichtigen Parameter mit eigenem Poti oder Fader, alle vier Oszillatoren und alle vier Delays auf einmal, die
+Hüllkurven als Fader. LFO, Envelope 3/4 und der Mod-Slot werden per Taster (bzw. SLOT-Knopf) gewählt. Das Display
+zeigt, was du zuletzt angefasst hast, mit Wert. Klick auf einen Knopf mit Auswahl (Shape, Destination, Source …)
+öffnet die Liste. **Desktop View** führt zurück; die Ansicht merkt sich das Projekt.
+
 MIDI: CC 1 Modwheel, CC 2 Breath, CC 4 Fuß, CC 11 Expression, CC 16/17 Touch-Slider 1/2 Position, CC 18/19 Slider-Druck,
 CC 64 Sustain, **CC 74 verschiebt den Cutoff um die Knopfstellung** (64 = genau die Knopfstellung), Aftertouch,
 Pitchbend (Bereich je Layer auf der GLIDE-Seite).

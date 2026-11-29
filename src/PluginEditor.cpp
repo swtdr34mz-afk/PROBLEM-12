@@ -82,6 +82,13 @@ public:
             repaint();
         }
     }
+    std::function<void()> onTouch;               /* (FADERS & KNOBS: the display shows what was touched) */
+    bool clickList = false;                      /* a click without a turn: the parameter's list */
+    void mouseEnter(const juce::MouseEvent &) override
+    {
+        if (onTouch)
+            onTouch();
+    }
     void mouseDown(const juce::MouseEvent &e) override
     {
         menuClick = e.mods.isPopupMenu();
@@ -89,6 +96,9 @@ public:
             hostMenu(*this, e, target ? target() : nullptr);
             return;
         }
+        if (onTouch)
+            onTouch();
+        moved = false;
         startY = e.position.y;
         acc = 0.0f;
         if (endless)
@@ -107,6 +117,10 @@ public:
             return;
         float dy = startY - e.position.y;
         bool fine = e.mods.isShiftDown();
+        if (std::abs(dy) > 2.0f)
+            moved = true;
+        if (onTouch)
+            onTouch();
         if (endless) {
             float step = fine ? 12.0f : 6.0f;
             int n = (int)((dy - acc) / step);
@@ -139,12 +153,34 @@ public:
         if (!endless)
             if (auto *p = target())
                 p->endChangeGesture();
+        if (clickList && !moved && !endless)
+            if (auto *ip = dynamic_cast<juce::AudioParameterInt *>(target ? target() : nullptr)) {
+                juce::PopupMenu m;
+                int lo = ip->getRange().getStart(), hi = ip->getRange().getEnd(), now = ip->get();
+                for (int v = lo; v <= hi; v++)
+                    m.addItem(v - lo + 1, static_cast<juce::RangedAudioParameter *>(ip)->getText(ip->convertTo0to1((float)v), 40), true, v == now);
+                juce::Component::SafePointer<Knob> self(this);
+                m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withMaximumNumColumns(hi - lo > 40 ? 4 : 1),
+                                [self, lo](int r) {
+                                    if (self == nullptr || r <= 0)
+                                        return;
+                                    if (auto *q = dynamic_cast<juce::AudioParameterInt *>(self->target())) {
+                                        q->beginChangeGesture();
+                                        q->setValueNotifyingHost(q->convertTo0to1((float)(lo + r - 1)));
+                                        q->endChangeGesture();
+                                    }
+                                    if (self->onTouch)
+                                        self->onTouch();
+                                });
+            }
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         int d = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
         if (d == 0)
             return;
+        if (onTouch)
+            onTouch();
         if (endless) {
             turned += (float)d;
             onTurn(d);
@@ -175,7 +211,7 @@ private:
     Target target;
     std::function<void(int)> onTurn;
     int seed;
-    bool endless = false, menuClick = false;
+    bool endless = false, menuClick = false, moved = false;
     float shownPos = -1.0f, startY = 0.0f, acc = 0.0f, turned = 0.0f, bodyScale = 0.0f;
     juce::Image body;
     int startV = 0;
@@ -196,7 +232,7 @@ public:
         int k = (lit ? 1 : 0) | (down ? 2 : 0) | (isMouseOver() ? 4 : 0);
         auto r = getLocalBounds().toFloat();
         auto face = r.reduced(r.getWidth() * 0.5f / 2.1f * 1.1f, r.getHeight() * 0.5f / 3.4f * 2.4f);
-        face = juce::Rectangle<float>(BW, BH).withCentre(r.getCentre());
+        face = juce::Rectangle<float>(faceW, faceH).withCentre(r.getCentre());
         if (sc != cacheScale) {
             for (auto &c : cache)
                 c = juce::Image();
@@ -218,7 +254,8 @@ public:
             repaint();
         }
     }
-    bool hitTest(int x, int y) override { return juce::Rectangle<float>(BW + 6.0f, BH + 6.0f).withCentre(getLocalBounds().toFloat().getCentre()).contains((float)x, (float)y); }
+    float faceW = BW, faceH = BH;                /* (FADERS & KNOBS: smaller caps too) */
+    bool hitTest(int x, int y) override { return juce::Rectangle<float>(faceW + 6.0f, faceH + 6.0f).withCentre(getLocalBounds().toFloat().getCentre()).contains((float)x, (float)y); }
     std::function<juce::RangedAudioParameter *()> param;
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -940,7 +977,7 @@ template <class T, class... A> T *Panel::add(A &&...a)
 {
     auto c = std::make_unique<T>(std::forward<A>(a)...);
     T *raw = c.get();
-    addAndMakeVisible(*raw);
+    (target != nullptr ? target : (juce::Component *)this)->addAndMakeVisible(*raw);
     if (auto *lv = dynamic_cast<Live *>(raw))
         live.push_back(lv);
     parts.push_back(std::move(c));
@@ -951,7 +988,17 @@ Panel::Problem12Panel(Problem12Processor &p) : proc(p)
 {
     setLookAndFeel(&look);
     setSize(W, H);
+    for (auto *pg : {&deskPage, &overPage}) {
+        addAndMakeVisible(*pg);
+        pg->setBounds(0, 0, W, H);
+    }
+    target = &deskPage;
     build();
+    target = &overPage;
+    buildOverview();
+    target = nullptr;
+    deskPage.setVisible(view() == 0);
+    overPage.setVisible(view() == 1);
     startTimerHz(30);
 }
 Panel::~Problem12Panel()
@@ -1503,6 +1550,8 @@ void Panel::build()
         show(S_LAYER);
     }, [this] { return proc.progValue(G_LAYER_MODE) == LM_STACK; });
     st->param = [this] { return proc.pp(G_LAYER_MODE); };
+    /* the way to FADERS & KNOBS: a dark button over the name */
+    button(1424, 46, [this] { setView(1); }, [] { return false; }, true);
     /* DISTORTION and VOLUME */
     knob(1530, 498, 74, [this] { return proc.lp(layer(), L_DIST); });
     knob(1530, 640, 74, [this] { return proc.apvts.getParameter("volume"); });
@@ -1519,6 +1568,34 @@ std::vector<szoom::Section> Panel::zoomSections()
 
 /* --------------------------------------------------------------------------- the picture --- */
 void Panel::paintBackground(juce::Graphics &g, float sc)
+{
+    if (view() == 1)
+        paintOverview(g, sc);
+    else
+        paintDesk(g, sc);
+}
+
+void Panel::setView(int v)
+{
+    v = juce::jlimit(0, 1, v);
+    proc.uiView = v;
+    deskPage.setVisible(v == 0);
+    overPage.setVisible(v == 1);
+    backgroundScale = 0.0f;
+    background = juce::Image();
+    if (onViewChanged)
+        onViewChanged(v);
+    repaint();
+}
+
+void Panel::touch(const juce::String &name, std::function<juce::String()> value)
+{
+    touchName = name;
+    touchValue = std::move(value);
+    touchMs = juce::Time::getMillisecondCounter();
+}
+
+void Panel::paintDesk(juce::Graphics &g, float sc)
 {
     using namespace juce;
     const float px = 1.0f / jmax(0.25f, sc);
@@ -1604,6 +1681,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         g.setColour(Colours::white.withAlpha(0.22f));      /* (the lamp on the diffuser's top) */
         g.fillRect(tr.withHeight(tr.getHeight() * 0.18f).reduced(6.0f, 0.0f).withY(tr.getY() + 4.0f).withHeight(2.0f));
     }
+    drawLegend(g, "Faders & Knobs View", {1456.0f, 37.0f, 180.0f, 18.0f}, 12.5f, Justification::centredLeft);
     /* the voice LEDs' numbers */
     drawLegend(g, "A", {1404.0f, 227.0f, 16.0f, 18.0f}, 14.0f);
     drawLegend(g, "B", {1404.0f, 273.0f, 16.0f, 18.0f}, 14.0f);
@@ -1695,12 +1773,15 @@ void Panel::timerCallback()
         l->poll();
 }
 
+#include "Overview.inc"
+
 /* ============================================================================== the editor === */
 Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&p), proc(p), panel(p)
 {
     addAndMakeVisible(panel);
     panel.setBounds(0, 0, Problem12Panel::W, Problem12Panel::H);
-    zoom.setSections(Problem12Panel::zoomSections());
+    zoom.setSections(panel.view() == 0 ? Problem12Panel::zoomSections() : std::vector<szoom::Section>{});
+    panel.onViewChanged = [this](int v) { zoom.setSections(v == 0 ? Problem12Panel::zoomSections() : std::vector<szoom::Section>{}); };
     const double W = Problem12Panel::W, H = Problem12Panel::H;
     auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
     if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())

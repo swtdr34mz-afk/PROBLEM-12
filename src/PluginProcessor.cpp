@@ -456,6 +456,7 @@ void Problem12Processor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("program", program, nullptr);
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
+    state.setProperty("uiView", uiView.load(), nullptr);
     state.setProperty("editLayer", editLayer.load(), nullptr);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     auto *pg = xml->createNewChildElement("PROBLEM12PROGRAM");
@@ -478,6 +479,7 @@ void Problem12Processor::setStateInformation(const void *data, int sizeInBytes)
     program = (int)state.getProperty("program", 0);
     uiScale = (float)(double)state.getProperty("uiScale", 0.9);
     uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
+    uiView = juce::jlimit(0, 1, (int)state.getProperty("uiView", 0));
     editLayer = (int)state.getProperty("editLayer", 0);
     apvts.replaceState(state);
     if (hasProg) {

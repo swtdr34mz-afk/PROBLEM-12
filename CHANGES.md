@@ -11,5 +11,6 @@ The first PROBLEM 12: a 12-voice bi-timbral hybrid synth in the manner of the Pr
 - A Curtis-style low-pass (4-pole, self-oscillating, or 2-pole), a resonant high-pass, the VCA, four delays per voice, distortion per layer.
 - Four envelopes with REPEAT, four LFOs (eight shapes, phase, slew, sync), sixteen mod slots (the oscillators as sources at audio rate), unison, glide, the arpeggiator, STACK and SPLIT.
 - The desktop module's panel: select a section, its parameters come to the display, the four soft knobs edit them; the display draws the waveform, the filter curves, the envelopes, the delays, the LFOs and the mod matrix. Right-click any knob or value for MIDI learn. CC 74 moves the cutoff around the knob.
+- FADERS & KNOBS VIEW (the dark button at the top right): a second panel in the manner of the Prophet 12 keyboard, every parameter that matters in a DAW on a knob or fader of its own: all four oscillators and delays at once, the envelopes on faders, LFO, ENVELOPE 3/4 and the mod slot chosen with a button. Its display shows what you touched last; a click on a knob with a list opens the list.
 - 20 factory programs.
 - VST3 for Windows, the Mac and Linux, AU, LV2, a standalone app on the Mac and Linux, and the MPC.
