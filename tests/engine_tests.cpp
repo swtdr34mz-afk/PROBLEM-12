@@ -1,0 +1,374 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
+/* PROBLEM 12's engine tests: the engine alone (no JUCE), as a host would drive it.
+ *   every factory program at 44.1, 48 and 96 kHz, ECO and HIGH: it sounds, stays finite and under 0 dB (the output
+ *   stage's ceiling), and every voice ends after its notes are let go (the delays' tails included)
+ *   any block size gives the same sound
+ *   the oscillators: every shape at every SHAPE MOD band-limited (nothing folds back below the audible top), hard
+ *   sync band-limited, FM both ways
+ *   a storm of random parameters and notes: finite and bounded
+ *   STACK and SPLIT, 6 and 12 voices, unison, the arp, hold, CC 74 around the knob
+ *   the feedback loop at its limits stays bounded
+ *
+ *   cmake -S tests -B build-tests && cmake --build build-tests && build-tests/engine_tests
+ *   (P12_QUICK=1: without the long sweep of every program at every rate) */
+#include "Engine.h"
+#include "Presets.h"
+#include <cmath>
+#include <complex>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+using namespace pt;
+
+namespace
+{
+int fails = 0, checks = 0;
+void check(bool ok, const std::string &what)
+{
+    checks++;
+    if (!ok)
+        fails++;
+    std::printf("  [%s] %s\n", ok ? " ok " : "FAIL", what.c_str());
+}
+
+struct Ev {
+    int at, note;
+    float vel;            /* 0: note off */
+};
+
+/* renders n samples in blocks (the sizes cycled), the events at their samples */
+std::vector<float> render(Engine &e, int n, std::vector<Ev> ev, std::vector<int> blocks = {256})
+{
+    std::vector<float> L((size_t)n), R((size_t)n);
+    int pos = 0, bi = 0;
+    size_t k = 0;
+    while (pos < n) {
+        int len = std::min(blocks[(size_t)(bi++ % (int)blocks.size())], n - pos);
+        int end = pos + len;
+        while (pos < end) {
+            int next = end;
+            if (k < ev.size() && ev[k].at < next)
+                next = std::max(pos, ev[k].at);
+            if (next > pos) {
+                e.render(&L[(size_t)pos], &R[(size_t)pos], next - pos);
+                pos = next;
+            }
+            while (k < ev.size() && ev[k].at <= pos) {
+                if (ev[k].vel > 0.0f)
+                    e.noteOn(ev[k].note, ev[k].vel);
+                else
+                    e.noteOff(ev[k].note);
+                k++;
+            }
+        }
+    }
+    std::vector<float> m((size_t)n);
+    for (int i = 0; i < n; i++)
+        m[(size_t)i] = 0.5f * (L[(size_t)i] + R[(size_t)i]) + 1e-3f * (L[(size_t)i] - R[(size_t)i]);
+    return m;
+}
+bool finite(const std::vector<float> &x)
+{
+    for (float v : x)
+        if (!std::isfinite(v))
+            return false;
+    return true;
+}
+float peak(const std::vector<float> &x, int a = 0, int b = -1)
+{
+    float p = 0.0f;
+    for (int i = a; i < (b < 0 ? (int)x.size() : b); i++)
+        p = std::max(p, std::fabs(x[(size_t)i]));
+    return p;
+}
+double rms(const std::vector<float> &x, int a, int b)
+{
+    double s = 0.0;
+    for (int i = a; i < b; i++)
+        s += (double)x[(size_t)i] * x[(size_t)i];
+    return std::sqrt(s / std::max(1, b - a));
+}
+std::vector<Ev> phrase(int sr)
+{
+    return {{0, 36, 0.8f},           {sr, 36, 0.0f},          {sr + sr / 4, 60, 0.7f}, {sr + sr / 4, 64, 0.7f},
+            {sr + sr / 4, 67, 0.7f}, {sr * 3, 60, 0.0f},       {sr * 3, 64, 0.0f},     {sr * 3, 67, 0.0f},
+            {sr * 3 + sr / 2, 72, 0.9f}, {sr * 4, 72, 0.0f}};
+}
+
+/* the energy of a single tone's spectrum off its harmonics (dB under the harmonics), below 18 kHz */
+double inharmonic(const std::vector<float> &x, int sr, double f0)
+{
+    /* a plain DFT on the harmonic grid and halfway between: enough for a test, no FFT library */
+    int n = std::min((int)x.size(), sr / 2);
+    std::vector<double> w((size_t)n);
+    for (int i = 0; i < n; i++)
+        w[(size_t)i] = 0.42 - 0.5 * std::cos(2 * M_PI * i / (n - 1)) + 0.08 * std::cos(4 * M_PI * i / (n - 1));
+    auto mag = [&](double f) {
+        std::complex<double> s = 0;
+        for (int i = 0; i < n; i++)
+            s += (double)x[(size_t)i] * w[(size_t)i] * std::polar(1.0, -2 * M_PI * f * i / sr);
+        return std::norm(s);
+    };
+    double eh = 0, en = 0;
+    for (int k = 1; k * f0 < 18000.0; k++) {
+        eh += mag(k * f0);
+        en += mag((k + 0.5) * f0) + mag((k + 0.25) * f0) + mag((k + 0.75) * f0);
+    }
+    return 10.0 * std::log10(en / std::max(eh, 1e-30) + 1e-30);
+}
+} // namespace
+
+int main()
+{
+    std::printf("PROBLEM 12 engine tests\n");
+
+    if (std::getenv("P12_QUICK") == nullptr) /* every program, three rates, both qualities */
+    {
+        bool sound = true, fin = true, under = true, ends = true;
+        std::string bad;
+        for (int sr : {44100, 48000, 96000})
+            for (int q = 0; q < 2; q++)
+                for (int p = 0; p < NFACTORY; p++) {
+                    Engine e;
+                    e.setQuality(q);
+                    e.prepare(sr);
+                    e.setProgram(FACTORY[p]);
+                    bool arp = FACTORY[p].layer[0][L_ARP_ON] != 0;
+                    auto x = render(e, sr * 18, phrase(sr), {32, 160, 512, 64});
+                    bool s = rms(x, 0, sr * 5) > 1e-3, f = finite(x), u = peak(x) <= 1.0f;
+                    bool en = arp || rms(x, sr * 17, sr * 18) < 1e-4;
+                    if (!(s && f && u && en))
+                        bad += " " + std::string(FACTORY[p].name) + "@" + std::to_string(sr) + (q ? "H" : "E") + (s ? "" : "(silent)") +
+                               (f ? "" : "(NaN)") + (u ? "" : "(over)") + (en ? "" : "(rings)");
+                    sound &= s;
+                    fin &= f;
+                    under &= u;
+                    ends &= en;
+                }
+        check(sound && fin && under && ends, "every program at 44.1, 48 and 96 kHz, ECO and HIGH: sounds, finite, under 0 dB, ends" + bad);
+    }
+
+    /* any block size */
+    {
+        auto run = [](std::vector<int> b) {
+            Engine e;
+            e.prepare(48000);
+            e.setProgram(FACTORY[0]);
+            return render(e, 48000 * 3, phrase(48000), b);
+        };
+        auto a = run({512}), b = run({1, 7, 33, 100, 256});
+        double d = 0, s = 0;
+        for (size_t i = 0; i < a.size(); i++)
+            d += (double)(a[i] - b[i]) * (a[i] - b[i]), s += (double)a[i] * a[i];
+        check(d <= s * 1e-12, "the same at any block size");
+    }
+
+    /* the oscillators: band-limited at every shape */
+    {
+        double worst = -200.0;
+        std::string at;
+        for (int shape = SH_SAW; shape <= SH_WAVE12; shape++)
+            for (int shm : {-64, -30, 0, 30, 63}) {
+                Program p;
+                programInit(p);
+                int16_t *L = p.layer[0];
+                L[oscP(0, O_SHAPE)] = (int16_t)shape;
+                L[oscP(0, O_SHMOD)] = (int16_t)shm;
+                L[oscP(0, O_LEVEL)] = 127;
+                L[oscP(1, O_SHAPE)] = SH_OFF;
+                Engine e;
+                e.prepare(48000);
+                e.setProgram(p);
+                auto x = render(e, 48000, {{0, 100, 1.0f}});
+                std::vector<float> tail(x.begin() + 4800, x.end());
+                double v = inharmonic(tail, 48000, 440.0 * std::pow(2.0, (100 - 69) / 12.0));
+                if (v > worst) {
+                    worst = v;
+                    at = std::string(SHAPE_NAME[shape]) + " " + std::to_string(shm);
+                }
+            }
+        char t[160];
+        std::snprintf(t, sizeof t, "every shape at every SHAPE MOD band-limited at 2.6 kHz: worst %.1f dB off the harmonics (%s)", worst, at.c_str());
+        check(worst < -55.0, t);
+    }
+    {
+        Program p;
+        programInit(p);
+        int16_t *L = p.layer[0];
+        L[oscP(0, O_SHAPE)] = SH_SAW;
+        L[oscP(0, O_SYNC)] = 1;
+        L[oscP(0, O_KEY)] = 0;
+        L[oscP(0, O_PITCH)] = 100 - 24;
+        L[oscP(0, O_LEVEL)] = 127;
+        L[oscP(1, O_SHAPE)] = SH_SAW;
+        L[oscP(1, O_LEVEL)] = 0;
+        Engine e;
+        e.prepare(48000);
+        e.setProgram(p);
+        auto x = render(e, 48000, {{0, 69, 1.0f}});
+        std::vector<float> tail(x.begin() + 4800, x.end());
+        double v = inharmonic(tail, 48000, 440.0);
+        char t[120];
+        std::snprintf(t, sizeof t, "hard sync band-limited (a saw at 2.6 kHz on 440 Hz): %.1f dB off the harmonics", v);
+        check(v < -48.0, t);
+    }
+    {
+        bool ok = true;
+        for (int mode = 0; mode < 2; mode++) {
+            Program p;
+            programInit(p);
+            int16_t *L = p.layer[0];
+            L[oscP(0, O_SHAPE)] = SH_SINE;
+            L[oscP(0, O_FM)] = 127;
+            L[L_FM_MODE] = (int16_t)mode;
+            L[oscP(1, O_SHAPE)] = SH_SINE;
+            L[oscP(1, O_LEVEL)] = 0;
+            L[oscP(1, O_PITCH)] = 48;
+            Engine e;
+            e.prepare(48000);
+            e.setProgram(p);
+            auto x = render(e, 48000, {{0, 60, 1.0f}});
+            ok &= finite(x) && rms(x, 4800, 48000) > 1e-3;
+        }
+        check(ok, "FM, exponential and linear: sounds, finite");
+    }
+
+    /* a storm */
+    {
+        Engine e;
+        e.prepare(44100);
+        e.setProgram(FACTORY[19]);
+        uint32_t r = 777;
+        auto rnd = [&] {
+            r ^= r << 13;
+            r ^= r >> 17;
+            r ^= r << 5;
+            return r;
+        };
+        bool ok = true;
+        float pk = 0.0f;
+        std::vector<float> L(256), R(256);
+        for (int b = 0; b < 44100 * 20 / 256; b++) {
+            for (int k = 0; k < 4; k++) {
+                int l = (int)(rnd() & 1), p = (int)(rnd() % NLAYER);
+                e.setParam(l, p, LAYER[p].lo + (int)(rnd() % (uint32_t)(LAYER[p].hi - LAYER[p].lo + 1)));
+            }
+            if ((rnd() & 15) == 0)
+                e.setProgramParam(G_LAYER_MODE, (int)(rnd() % 3));
+            if ((rnd() & 3) == 0)
+                e.noteOn(24 + (int)(rnd() % 90), (float)(rnd() % 127 + 1) / 127.0f);
+            if ((rnd() & 3) == 0)
+                e.noteOff(24 + (int)(rnd() % 90));
+            if ((rnd() & 31) == 0)
+                e.brightness((float)(rnd() % 129) / 64.0f - 1.0f);
+            e.render(L.data(), R.data(), 256);
+            for (int i = 0; i < 256; i++) {
+                ok &= std::isfinite(L[(size_t)i]) && std::isfinite(R[(size_t)i]);
+                pk = std::max(pk, std::max(std::fabs(L[(size_t)i]), std::fabs(R[(size_t)i])));
+            }
+        }
+        check(ok && pk <= 1.0f, "a storm of random parameters, notes and layer modes: finite, never over 0 dB");
+        e.allOff();
+        e.setProgram(FACTORY[0]);
+        auto t = render(e, 44100 * 14, {});
+        check(rms(t, 44100 * 13, 44100 * 14) < 1e-4, "and everything ends after ALL NOTES OFF");
+    }
+
+    /* layers, voices, unison, the arp, hold */
+    {
+        bool ok = true;
+        for (int m = 0; m < 3; m++)
+            for (int v : {6, 12}) {
+                Engine e;
+                e.prepare(48000);
+                Program p = FACTORY[0];
+                p.prog[G_LAYER_MODE] = (int16_t)m;
+                e.setProgram(p);
+                e.setVoices(v);
+                std::vector<Ev> ev;
+                for (int k = 0; k < 8; k++)
+                    ev.push_back({0, 40 + 5 * k, 0.8f});
+                auto x = render(e, 48000 * 2, ev);
+                ok &= finite(x) && rms(x, 4800, 48000) > 1e-3;
+            }
+        check(ok, "SINGLE, STACK and SPLIT with 6 and 12 voices: all play");
+    }
+    {
+        Program p;
+        programInit(p);
+        p.layer[0][L_ARP_ON] = 1;
+        p.layer[0][L_ARP_MODE] = AM_UP;
+        p.layer[0][L_DIVIDE] = DV_16;
+        p.layer[0][L_AREL] = 0;
+        Engine e;
+        e.prepare(48000);
+        e.host(false, 0.0, 120.0, false);
+        e.setProgram(p);
+        auto x = render(e, 48000 * 6, {{0, 60, 0.8f}, {0, 64, 0.8f}, {0, 67, 0.8f}, {48000 * 2, 60, 0.0f}, {48000 * 2, 64, 0.0f},
+                                       {48000 * 2, 67, 0.0f}});
+        /* the notes come and go on the clock: the level rises and falls many times */
+        int edges = 0;
+        bool up = false;
+        for (int i = 4800; i < 48000 * 2; i += 240) {
+            bool now = rms(x, i, i + 240) > 0.02;
+            edges += now && !up;
+            up = now;
+        }
+        check(edges >= 8, "the arp steps through the chord (" + std::to_string(edges) + " notes in 2 s)");
+    }
+    {
+        Engine e;
+        e.prepare(48000);
+        e.setProgram(FACTORY[11]);
+        e.hold(true);
+        auto x = render(e, 48000 * 3, {{0, 60, 0.8f}, {4800, 60, 0.0f}});
+        e.hold(false);
+        auto y = render(e, 48000 * 6, {});
+        check(rms(x, 48000 * 2, 48000 * 3) > 1e-3 && rms(y, 48000 * 5, 48000 * 6) < 1e-4, "HOLD keeps a note let go, and lets it go");
+    }
+    {
+        /* CC 74: around where the knob is (both ways), back to it at 64 */
+        auto bright = [](float cc) {
+            Program p;
+            programInit(p);
+            p.layer[0][L_CUTOFF] = 90;
+            Engine e;
+            e.prepare(48000);
+            e.setProgram(p);
+            e.brightness(cc);
+            auto x = render(e, 48000, {{0, 48, 1.0f}});
+            double d = 0;
+            for (size_t i = 4801; i < x.size(); i++)
+                d += std::fabs(x[i] - x[i - 1]);
+            return d;
+        };
+        double lo = bright(-0.6f), mid = bright(0.0f), hi = bright(0.6f);
+        check(lo < mid && mid < hi, "CC 74 moves the cutoff around the knob, both ways");
+    }
+    {
+        /* the feedback loop at its limits, with the resonance up: bounded */
+        bool ok = true;
+        for (int amt : {-127, 127})
+            for (int tune : {0, 36, 48}) {
+                Program p;
+                programInit(p);
+                p.layer[0][L_FB_AMT] = (int16_t)amt;
+                p.layer[0][L_FB_TUNE] = (int16_t)tune;
+                p.layer[0][L_RESO] = 127;
+                p.layer[0][L_DRIVE] = 127;
+                Engine e;
+                e.prepare(44100);
+                e.setProgram(p);
+                auto x = render(e, 44100 * 3, {{0, 36, 1.0f}, {0, 60, 1.0f}, {0, 84, 1.0f}, {44100 * 2, 36, 0.0f}, {44100 * 2, 60, 0.0f},
+                                               {44100 * 2, 84, 0.0f}});
+                ok &= finite(x) && peak(x) <= 1.0f;
+            }
+        check(ok, "FEEDBACK at its limits, resonance and drive up: finite, bounded");
+    }
+
+    std::printf("\n%d checks, %d failed\n", checks, fails);
+    return fails ? 1 : 0;
+}

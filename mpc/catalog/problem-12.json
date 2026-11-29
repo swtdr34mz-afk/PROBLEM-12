@@ -1,0 +1,13 @@
+{
+  "id": "problem-12",
+  "name": "PROBLEM 12",
+  "author": "swtdr34mz",
+  "repo": "swtdr34mz-afk/PROBLEM-12",
+  "kind": "instrument",
+  "license": "MPL-2.0",
+  "summary": "A 12-voice bi-timbral hybrid polysynth in the manner of the Prophet 12: four oscillators per voice (saw, pulse, triangle, sine, twelve morphing wavetables, three noises) with FM, AM and sync, the character section (girth, air, hack, decimation, drive), a tuned feedback loop, a Curtis-style low-pass and a high-pass, four envelopes with repeat, four LFOs, sixteen mod slots, four delays per voice, distortion, unison and the arpeggiator, stack and split. Panel-style touch pages for both layers, select buttons as on the desktop module.",
+  "style": "polysynth",
+  "tags": ["hybrid", "wavetable", "polyphonic", "subtractive", "fm", "arpeggiator"],
+  "asset_pattern": "PROBLEM-12-*-mpc-armv7.zip",
+  "screenshot": "https://raw.githubusercontent.com/swtdr34mz-afk/PROBLEM-12/v1.0.0/mpc/catalog/screenshot.png"
+}
