@@ -13,6 +13,7 @@ struct Store
     juce::Typeface::Ptr t[4];
     juce::Image tag;
     std::map<int, juce::Image> coat;
+    std::map<int64_t, juce::Image> knobs;          /* (the rendered knob bodies, by size and variant) */
 };
 static Store *store = nullptr;
 static Store &get()
@@ -218,7 +219,7 @@ void drawKnobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, bool so
     const float albedo = 0.02f * (0.82f + 0.36f * vr.nextFloat());
     juce::ignoreUnused(tone);
     const int W = (int)std::ceil(d * sc), Hh = (int)std::ceil(d * sc);
-    static std::map<int64_t, Image> made;
+    auto &made = get().knobs;                                /* (never a function static: see Store) */
     const int64_t key = ((int64_t)W << 8) | (variant << 1) | (soft ? 1 : 0);
     if (auto it = made.find(key); it != made.end()) {
         g.drawImage(it->second, Rectangle<float>(d, d).withCentre(c), RectanglePlacement::stretchToFit);

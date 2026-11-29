@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.0.1
+- Fixed: closing or removing PROBLEM 12 could crash the host on Windows (reported in Nuendo 15). The rendered knobs were kept in memory that Windows frees while the DAW unloads the plug-in; they now go with the editor, like the fonts.
+
 ## 1.0.0
 The first PROBLEM 12: a 12-voice bi-timbral hybrid synth in the manner of the Prophet 12 desktop module.
 - Four oscillators per voice: sawtooth, pulse, triangle and sine (SHAPE MOD shapes each), twelve wavetables that morph toward WAVE LEFT and WAVE RIGHT, red, white and violet noise. FM (exponential or DX-style linear), AM and hard sync in the oscillators' ring, a sine sub octave, slop, glide per oscillator.
