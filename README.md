@@ -40,7 +40,7 @@ Delay 1-4, LFO 1-4, Envelope 3/4, Modulation, Arpeggiator, Unison, Glide, Global
 Display. Die **vier Soft-Knobs** über dem Display drehen die vier Werte darunter, die **Soft-Keys** darunter blättern
 die Seiten um. Mit der Maus geht es auch direkt im Display: Wert hoch/runter ziehen (SHIFT: fein), Mausrad, Doppelklick
 setzt zurück, Klick auf eine Auswahl öffnet die Liste. Klick auf den Programmnamen öffnet die Programme; WRITE speichert
-eigene Sounds (`Dokumente/PROBLEM 12/Programs/`). **Rechtsklick** auf jeden Regler, Soft-Knob oder Wert: das Menü der
+eigene Sounds (`Dokumente/PROBLEM 12/Programs/`). Im WRITE-Fenster: **Import...** nimmt auch Prophet-12-SysEx (`.syx`: ein Programm, eine Bank oder alle Bänke, auch im ZIP) – jede Bank landet als eigener Ordner unter PROGRAMS; **Export .syx** schreibt das aktuelle Programm als Prophet-12-Edit-Buffer zum Senden an die Hardware. **Rechtsklick** auf jeden Regler, Soft-Knob oder Wert: das Menü der
 DAW (MIDI Learn, Automation). Klick auf **DISPLAY** unter dem Display: das Display groß.
 
 **Faders & Knobs View** (dunkler Knopf oben rechts): eine zweite Ansicht wie das Panel des Prophet 12 Keyboards –

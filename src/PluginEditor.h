@@ -68,6 +68,8 @@ public:
     void stepProgram(int d);
     void stepBank(int d);
     void writeDialog();
+    void importPrograms();                       /* Import...: our programs, zips of them, Prophet 12 .syx files */
+    void exportSyx();                            /* Export .syx: the program for a Prophet 12 (its edit buffer) */
     void tapTempo();
     juce::Component *display = nullptr;
     std::vector<double> taps;
