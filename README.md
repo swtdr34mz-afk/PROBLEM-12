@@ -53,6 +53,7 @@ zeigt, was du zuletzt angefasst hast, mit Wert. Klick auf einen Knopf mit Auswah
 zeigt große Regler für Filter, Hüllkurven und Character, Arp / Unison / Glide, Hold, Panic und die Programme. Nichts zu
 installieren, Handy und Computer nur im selben WLAN. Jede PROBLEM-12-Instanz hat ihren eigenen Code; „New link" macht
 alte Codes ungültig. Windows fragt beim ersten Einschalten evtl. nach Netzwerkzugriff – für private Netzwerke erlauben.
+Mit EDIT auf dem Handy stellst du dir die Seite selbst zusammen: Regler ausblenden, jeden anderen Regler des Plugins dazuholen, verschieben, umbenennen, Knopf/Fader/Liste wählen und eigene Tabs anlegen. DEFAULT holt die ursprüngliche Seite zurück.
 
 MIDI: CC 1 Modwheel, CC 2 Breath, CC 4 Fuß, CC 11 Expression, CC 16/17 Touch-Slider 1/2 Position, CC 18/19 Slider-Druck,
 CC 64 Sustain, **CC 74 verschiebt den Cutoff um die Knopfstellung** (64 = genau die Knopfstellung), Aftertouch,

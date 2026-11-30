@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.2.0
+New: your own phone page. Tap EDIT on the phone to choose what is on it - hide controls, add any other control of PROBLEM 12, move and rename them, pick knob, fader or list and make your own tabs. Saved on this computer; DEFAULT brings the original page back.
+
 ## 1.1.0
 New: PHONE REMOTE. Click PHONE on the panel, switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets big knobs for the filter, the envelopes and the character, Arp / Unison / Glide, Hold, Panic and the program buttons - nothing to install. Every PROBLEM 12 in a project has its own code. Windows may ask once about network access: allow it for private networks.
 
