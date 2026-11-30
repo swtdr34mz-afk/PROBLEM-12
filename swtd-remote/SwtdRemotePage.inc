@@ -175,7 +175,7 @@ R"SWTDPAGE(<!DOCTYPE html>
   }
 
   function makeButton(c) {
-    var pad = c.kind === "pad";
+    var pad = c.kind === "pad" || c.kind === "hold";
 )SWTDPAGE",
 R"SWTDPAGE(    var cell = el("div", pad ? "cell padcell" : "cell");
     if (!pad) cell.appendChild(el("div", "lab", c.kind === "toggle" ? c.label : " "));
@@ -185,10 +185,16 @@ R"SWTDPAGE(    var cell = el("div", pad ? "cell padcell" : "cell");
       b.classList.add("hit"); setTimeout(function () { b.classList.remove("hit"); }, 140);
       if (navigator.vibrate) navigator.vibrate(8);
       if (c.kind === "toggle") { var v = get(c.id) >= 0.5 ? 0 : 1; values[c.id] = [v, ""]; send(c.id, v); paint(c.id); }
+      else if (c.kind === "hold") { b.setPointerCapture(e.pointerId); b.classList.add("lit"); api("set", { id: c.id, v: 1 }); holdUntil[c.id] = Date.now() + 100000; }
       else cmd("act", c.id);
     });
+    if (c.kind === "hold") {
+      var up = function () { if (holdUntil[c.id] > Date.now() + 1000) { api("set", { id: c.id, v: 0 }); holdUntil[c.id] = Date.now() + 500; b.classList.remove("lit"); } };
+      b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("lostpointercapture", up);
+    }
     ctl[c.id] = { c: c, paint: function (v, t, lit) {
       if (c.kind === "toggle") { b.textContent = t || (v >= 0.5 ? "ON" : "OFF"); b.classList.toggle("lit", v >= 0.5); }
+      else if (c.kind === "hold") b.classList.toggle("lit", v >= 0.5 || !!lit);
       else b.classList.toggle("lit", !!lit);
     } };
     return cell;
@@ -251,6 +257,7 @@ R"SWTDPAGE(    var cell = el("div", pad ? "cell padcell" : "cell");
         values[id] = s.v[id];
         paint(id);
       }
+      if (layout && s.lv && s.lv !== layout.lv) reloadLayout();
       $("preset").textContent = s.preset || "";
       $("status").textContent = s.status || "";
     }).catch(function () {
@@ -258,6 +265,12 @@ R"SWTDPAGE(    var cell = el("div", pad ? "cell padcell" : "cell");
     }).then(function () { setTimeout(poll, fails > 3 ? 1000 : 120); });
   }
 
+  var reloading = false;
+  function reloadLayout() {
+    if (reloading) return; reloading = true;
+    api("layout", {}).then(function (r) { return r.json(); }).then(function (l) { layout = l; if (cur >= l.groups.length) cur = 0; build(); })
+      .catch(function () {}).then(function () { reloading = false; });
+  }
   function load() {
     api("layout", {}).then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (l) {
       layout = l;

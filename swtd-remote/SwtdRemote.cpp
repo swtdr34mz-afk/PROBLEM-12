@@ -303,6 +303,7 @@ namespace swtd::remote
             case Kind::choice:  return "choice";
             case Kind::trigger: return "trigger";
             case Kind::pad:     return "pad";
+            case Kind::hold:    return "hold";
         }
         return "knob";
     }
@@ -319,6 +320,10 @@ namespace swtd::remote
 
     void Remote::addParam (const juce::String& paramId, const juce::String& label, const juce::String& group, Kind kind)
     {
+       #if ! SWTD_REMOTE_PARAMS
+        juce::ignoreUnused (paramId, label, group, kind);
+        jassertfalse;   // parameters need juce_audio_processors
+       #else
         juce::RangedAudioParameter* found = nullptr;
         if (processor != nullptr)
             for (auto* p : processor->getParameters())
@@ -333,11 +338,14 @@ namespace swtd::remote
         if (kind == Kind::choice)
         {
             if (auto* ch = dynamic_cast<juce::AudioParameterChoice*> (found)) c.options = ch->choices;
-            else for (int i = 0, n = juce::jmax (2, found->getNumSteps()); i < n; ++i)
-                     c.options.add (found->getText ((float) i / (float) (n - 1), 16));
+            else if (const int n = found->getNumSteps(); n >= 2 && n <= 128)
+                for (int i = 0; i < n; ++i)
+                    c.options.add (found->getText ((float) i / (float) (n - 1), 24));
+            if (c.options.size() < 2) c.kind = Kind::knob;   // not a list after all (a continuous parameter)
         }
         groups.addIfNotAlreadyThere (group);
         controls.push_back (std::move (c));
+       #endif
     }
 
     void Remote::addAction (const juce::String& id, const juce::String& label, const juce::String& group,
@@ -370,6 +378,15 @@ namespace swtd::remote
     {
         presetStep = std::move (step);
         presetName = std::move (name);
+    }
+
+    void Remote::setOptions (const juce::String& id, const juce::StringArray& options)
+    {
+        auto* c = find (id);
+        if (c == nullptr || c->options == options) return;
+        c->options = options;
+        ++layoutVersion;
+        if (server != nullptr) server->setLayout (layoutJson());
     }
 
     void Remote::setStatusGetter (std::function<juce::String()> s) { status = std::move (s); }
@@ -431,8 +448,10 @@ namespace swtd::remote
         {
             if (server != nullptr) server->stop();
             stopTimer();
+           #if SWTD_REMOTE_PARAMS
             for (auto& c : controls)
                 if (c.gestureMs != 0) { c.param->endChangeGesture(); c.gestureMs = 0; }
+           #endif
             s.setValue ("enabled", false);
             s.saveIfNeeded();
             if (onChange) onChange();
@@ -479,9 +498,13 @@ namespace swtd::remote
 
     juce::String Remote::layoutJson() const
     {
+       #if SWTD_REMOTE_PARAMS
         const bool presets = presetStep != nullptr || (processor != nullptr && processor->getNumPrograms() > 1);
+       #else
+        const bool presets = presetStep != nullptr;
+       #endif
         juce::String j;
-        j << "{\"name\":" << jsonString (product)
+        j << "{\"lv\":" << layoutVersion << ",\"name\":" << jsonString (product)
           << ",\"accent\":" << jsonString ("#" + accent.toDisplayString (false))
           << ",\"presets\":" << (presets ? "true" : "false")
           << ",\"groups\":[";
@@ -518,6 +541,7 @@ namespace swtd::remote
         {
             float v = 0.0f;
             juce::String text;
+           #if SWTD_REMOTE_PARAMS
             if (c.param != nullptr)
             {
                 v = c.param->getValue();
@@ -528,7 +552,9 @@ namespace swtd::remote
                     text = juce::String (d, a >= 100.0 ? 0 : a >= 10.0 ? 1 : 2);
                 }
             }
-            else if (c.get) { v = c.get(); if (c.text) text = c.text(); }
+            else
+           #endif
+            if (c.get) { v = c.get(); if (c.text) text = c.text(); }
             else if (c.lit) v = c.lit() ? 1.0f : 0.0f;
             if (! first) j << ",";
             first = false;
@@ -539,9 +565,12 @@ namespace swtd::remote
         j << "}";
         juce::String pn;
         if (presetName) pn = presetName();
+       #if SWTD_REMOTE_PARAMS
         else if (processor != nullptr && processor->getNumPrograms() > 1) pn = processor->getProgramName (processor->getCurrentProgram());
+       #endif
         j << ",\"preset\":" << jsonString (pn);
         j << ",\"status\":" << jsonString (status ? status() : juce::String());
+        j << ",\"lv\":" << layoutVersion;
         return j << "}";
     }
 
@@ -551,11 +580,13 @@ namespace swtd::remote
         {
             const int d = value < 0 ? -1 : 1;
             if (presetStep) presetStep (d);
+           #if SWTD_REMOTE_PARAMS
             else if (processor != nullptr && processor->getNumPrograms() > 1)
             {
                 const int n = processor->getNumPrograms();
                 processor->setCurrentProgram ((processor->getCurrentProgram() + d + n) % n);
             }
+           #endif
             return;
         }
         auto* c = find (id);
@@ -564,6 +595,7 @@ namespace swtd::remote
 
         float v = (float) juce::jlimit (0.0, 1.0, value);
         if (action == "default") v = c->defaultValue;
+       #if SWTD_REMOTE_PARAMS
         if (c->param != nullptr)
         {
             if (c->kind == Kind::choice && action != "default")
@@ -572,14 +604,20 @@ namespace swtd::remote
             c->gestureMs = (int) msNow();
             c->param->setValueNotifyingHost (v);
         }
-        else if (c->set) c->set (v);
+        else
+       #endif
+        if (c->set) c->set (v);
     }
 
     void Remote::timerCallback()
     {
         const auto t = (int) msNow();
+       #if SWTD_REMOTE_PARAMS
         for (auto& c : controls)
             if (c.gestureMs != 0 && t - c.gestureMs > 400) { c.param->endChangeGesture(); c.gestureMs = 0; }
+       #else
+        juce::ignoreUnused (t);
+       #endif
         if (server != nullptr && server->isRunning()) server->setState (stateJson());
         const int ph = connectedPhones();
         if (ph != lastPhones) { lastPhones = ph; if (onChange) onChange(); }
@@ -745,8 +783,10 @@ namespace swtd::remote
         class PhoneButton : public juce::Component, private juce::Timer, public juce::SettableTooltipClient
         {
         public:
-            PhoneButton (Remote& r, std::shared_ptr<std::atomic<bool>> a, juce::Colour t, juce::Colour f, juce::Colour acc)
-                : remote (r), alive (std::move (a)), text (t), fill (f), accent (acc)
+            PhoneButton (Remote& r, std::shared_ptr<std::atomic<bool>> a, juce::Colour t, juce::Colour f, juce::Colour acc,
+                         Remote::Style st, juce::Font fo)
+                : remote (r), alive (std::move (a)), text (t), fill (f), accent (acc), style (st), font (fo),
+                  useFont (fo.getHeight() >= 4.0f)
             {
                 setTooltip ("Phone remote: control this plugin from your phone over Wi-Fi");
                 setMouseCursor (juce::MouseCursor::PointingHandCursor);
@@ -755,6 +795,37 @@ namespace swtd::remote
 
             void paint (juce::Graphics& g) override
             {
+                const bool lit = alive->load() && remote.isEnabled();
+                if (style == Remote::Style::lamp)
+                {
+                    auto r = getLocalBounds().toFloat();
+                    const float d = juce::jmin (12.0f, r.getHeight() * 0.55f);
+                    auto sq = juce::Rectangle<float> (r.getX(), r.getCentreY() - d * 0.5f, d, d);
+                    g.setColour (lit ? accent : fill);
+                    g.fillRect (sq);
+                    g.setColour (hover ? text.brighter (0.4f) : text);
+                    g.setFont (useFont ? font : juce::Font (juce::FontOptions (r.getHeight() * 0.8f, juce::Font::bold)));
+                    g.drawFittedText ("PHONE", r.withTrimmedLeft (d + d * 0.67f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+                    return;
+                }
+                if (style == Remote::Style::flat)
+                {
+                    auto r = getLocalBounds().toFloat().reduced (0.5f);
+                    const float rad = juce::jmin (5.0f, r.getHeight() * 0.25f);
+                    g.setColour (fill.brighter (hover ? 0.12f : 0.0f));
+                    g.fillRoundedRectangle (r, rad);
+                    g.setColour (text.withAlpha (0.18f));
+                    g.drawRoundedRectangle (r, rad, 1.0f);
+                    const float d = juce::jlimit (5.0f, 8.0f, r.getHeight() * 0.24f);
+                    auto led = juce::Rectangle<float> (d, d).withCentre ({ r.getX() + r.getHeight() * 0.5f, r.getCentreY() });
+                    g.setColour (lit ? accent : text.withAlpha (0.22f));
+                    g.fillEllipse (led);
+                    g.setColour (text);
+                    g.setFont (useFont ? font : juce::Font (juce::FontOptions (juce::jlimit (10.0f, 14.0f, r.getHeight() * 0.42f), juce::Font::bold)
+                                                                                .withKerningFactor (0.1f)));
+                    g.drawFittedText ("PHONE", r.withTrimmedLeft (r.getHeight() * 0.8f).withTrimmedRight (4).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                    return;
+                }
                 // a small hardware key: a soft shadow under it, a moulded face lit from above, an LED
                 auto r = getLocalBounds().toFloat().reduced (1.5f, 2.0f).withTrimmedBottom (0.5f);
                 const float rad = juce::jmin (3.5f, r.getHeight() * 0.22f);
@@ -782,9 +853,9 @@ namespace swtd::remote
                 g.setColour (on ? juce::Colours::white.withAlpha (0.6f) : juce::Colours::white.withAlpha (0.08f));
                 g.fillEllipse (led.reduced (d * 0.3f).translated (-d * 0.12f, -d * 0.12f));
                 g.setColour (text.withAlpha (hover ? 1.0f : 0.88f));
-                g.setFont (juce::FontOptions (juce::jlimit (10.0f, 15.0f, r.getHeight() * 0.5f), juce::Font::bold)
-                               .withKerningFactor (0.08f));
-                g.drawText ("PHONE", r.withTrimmedLeft (r.getHeight() * 0.8f + 2.0f).withTrimmedRight (3), juce::Justification::centred);
+                g.setFont (useFont ? font : juce::Font (juce::FontOptions (juce::jlimit (10.0f, 15.0f, r.getHeight() * 0.5f), juce::Font::bold)
+                                                                            .withKerningFactor (0.08f)));
+                g.drawFittedText ("PHONE", r.withTrimmedLeft (r.getHeight() * 0.8f + 2.0f).withTrimmedRight (3).toNearestInt(), juce::Justification::centred, 1, 0.7f);
             }
 
             void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
@@ -803,13 +874,23 @@ namespace swtd::remote
             Remote& remote;
             std::shared_ptr<std::atomic<bool>> alive;
             juce::Colour text, fill, accent;
+            Remote::Style style;
+            juce::Font font;
+            bool useFont;
             bool hover = false, wasOn = false;
         };
     }
 
-    std::unique_ptr<juce::Component> Remote::makeButton (juce::Colour t, juce::Colour f)
+    std::unique_ptr<juce::Component> Remote::makeButton (juce::Colour t, juce::Colour f, Style st, juce::Font fo)
     {
-        return std::make_unique<PhoneButton> (*this, alive, t, f, accent);
+        return std::make_unique<PhoneButton> (*this, alive, t, f, accent, st, fo);
+    }
+
+    void Remote::showPanel (juce::Component& parent, juce::Rectangle<int> area)
+    {
+        auto panel = std::make_unique<Panel> (*this, alive, accent);
+        auto* top = parent.getTopLevelComponent();
+        juce::CallOutBox::launchAsynchronously (std::move (panel), top->getLocalArea (&parent, area), top);
     }
 
     void Remote::showPanel (juce::Component& anchor)

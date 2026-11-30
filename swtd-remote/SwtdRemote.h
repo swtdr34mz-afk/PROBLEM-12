@@ -15,8 +15,14 @@
 //
 // Files: SwtdRemote.h, SwtdRemote.cpp (one source file to add), SwtdRemotePage.inc, qrcodegen/.
 
-#include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
+#if JUCE_MODULE_AVAILABLE_juce_audio_processors
+ #include <juce_audio_processors/juce_audio_processors.h>
+ #define SWTD_REMOTE_PARAMS 1
+#else
+ namespace juce { class AudioProcessor; class RangedAudioParameter; }   // an app without plugin parameters
+ #define SWTD_REMOTE_PARAMS 0
+#endif
 
 #include <atomic>
 #include <functional>
@@ -26,7 +32,7 @@
 
 namespace swtd::remote
 {
-    enum class Kind { knob, fader, hfader, toggle, choice, trigger, pad };
+    enum class Kind { knob, fader, hfader, toggle, choice, trigger, pad, hold };   // hold: addValue, 1 while pressed
 
     class Server;
 
@@ -49,6 +55,8 @@ namespace swtd::remote
         void setLitGetter (const juce::String& id, std::function<bool()> lit);
         // presets: prev / next / name (message thread). Without hooks: the processor's programs, if it has any.
         void setPresetHooks (std::function<void (int delta)> step, std::function<juce::String()> name);
+        // new option names for a control (e.g. the scene names at both ends of an hfader); the phone rebuilds itself
+        void setOptions (const juce::String& id, const juce::StringArray& options);
         // a short line under the title on the phone (e.g. "PATTERN A3 · 128 BPM"); message thread
         void setStatusGetter (std::function<juce::String()> status);
 
@@ -62,10 +70,15 @@ namespace swtd::remote
         std::function<void()> onChange; // on / off / phones changed (message thread)
 
         // ---- the editor's part: a small "PHONE" button that opens the panel with the QR code.
-        // The button takes its colours from the colours given here (defaults suit a dark panel).
+        // hardware: a moulded key with an LED (photoreal panels). flat: a plain rounded key (flat UIs).
+        // lamp: only a square lamp and the word, like a status lamp in a header (fill = the unlit lamp).
+        // font: the panel's own font (left out: a bold sans that fits the height).
+        enum class Style { hardware, flat, lamp };
         std::unique_ptr<juce::Component> makeButton (juce::Colour text = juce::Colour (0xffd8dde2),
-                                                     juce::Colour fill = juce::Colour (0xff15181b));
+                                                     juce::Colour fill = juce::Colour (0xff15181b),
+                                                     Style style = Style::hardware, juce::Font font = juce::Font (juce::FontOptions (1.0f)));
         void showPanel (juce::Component& anchor);
+        void showPanel (juce::Component& parent, juce::Rectangle<int> areaInParent);   // for a key the panel draws itself
 
         // the JSON the phone polls / the layout it builds itself from (public for the tests)
         juce::String layoutJson() const;
@@ -102,7 +115,7 @@ namespace swtd::remote
         std::function<juce::String()> presetName, status;
         std::unique_ptr<Server> server;
         std::unique_ptr<juce::PropertiesFile> props;
-        int lastPhones = -1;
+        int lastPhones = -1, layoutVersion = 1;
         std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>> (true);
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Remote)
