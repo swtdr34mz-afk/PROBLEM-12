@@ -216,6 +216,9 @@ private:
     float shownPos = -1.0f, startY = 0.0f, acc = 0.0f, turned = 0.0f, bodyScale = 0.0f;
     juce::Image body;
     int startV = 0;
+public:
+    /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it */
+    swtd::Found tip() { swtd::Found f; f.param = target ? target() : nullptr; return f; }
 };
 
 /* ------------------------------------------------------------------------------ a button --- */
@@ -281,6 +284,9 @@ private:
     bool dark, lit = false, down = false;
     juce::Image cache[8];
     float cacheScale = 0.0f;
+public:
+    /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it */
+    swtd::Found tip() { swtd::Found f; f.param = param ? param() : nullptr; return f; }
 };
 
 /* ----------------------------------------------------------------------------- LEDs --- */
@@ -1956,10 +1962,19 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
     s = juce::jlimit(0.45, fit, s);
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    addAndMakeVisible(help);
+    help.place(0.94f, 0.056f, 0.014f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        if (auto *k = dynamic_cast<Knob *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<Btn *>(&c)) f = k->tip();
+        return f;
+    });
 }
 
 void Problem12Editor::resized()
 {
+    help.place(0.94f, 0.056f, 0.014f);
     float s = (float)getWidth() / (float)Problem12Panel::W;
     zoom.resized();
     if (!sized)
