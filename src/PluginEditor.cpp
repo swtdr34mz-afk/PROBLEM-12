@@ -5,6 +5,7 @@
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
 #include "Waves.h"
+#include "Syx.h"
 #include <complex>
 
 using namespace p12ui;
@@ -1400,10 +1401,19 @@ void Panel::writeDialog()
     w->addButton("Write", 1, juce::KeyPress(juce::KeyPress::returnKey));
     w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
     pfio::addButtons(*w);
+    w->addButton("Export .syx", 4);
     juce::Component::SafePointer<Panel> self(this);
     dialog = w;
     pdlg::showInside(*this, w);
     w->enterModalState(true, juce::ModalCallbackFunction::create([self, w](int r) {
+                           /* Import... takes Prophet 12 .syx files too; Export .syx: the program for a Prophet 12 */
+                           if (self && (r == pfio::IMPORT || r == 4)) {
+                               juce::MessageManager::callAsync([self, r] {
+                                   if (self)
+                                       r == 4 ? self->exportSyx() : self->importPrograms();
+                               });
+                               return;
+                           }
                            if (self && pfio::handle(r, *self, Problem12Processor::programFolder(), Problem12Processor::FILE_EXT, "program",
                                                     [self] {
                                                         if (self) {
@@ -1417,6 +1427,144 @@ void Panel::writeDialog()
                                pdlg::checked(self->proc.writeProgram(w->getTextEditorContents("name")), *self);
                        }),
                        true);
+}
+
+/* the programs in a Prophet 12 .syx (a program, a bank, all banks): our program files, in a bank folder of their own
+ * (named after the file; one for each of its banks when it holds several); a single program among your own */
+static void syxToFolder(const juce::MemoryBlock &mb, const juce::String &fileName, const juce::File &folder, pfio::Result &r, int &programs)
+{
+    std::vector<Program> found;
+    std::vector<int> banks;
+    pt::sysexToPrograms((const uint8_t *)mb.getData(), mb.getSize(), found, &banks);
+    if (found.empty()) {
+        r.other++;
+        return;
+    }
+    programs += (int)found.size();
+    bool many = found.size() > 1;
+    bool severalBanks = false;
+    for (int b : banks)
+        severalBanks |= b != banks.front();
+    auto base = juce::File::createLegalFileName(juce::File(fileName).getFileNameWithoutExtension()).trim();
+    if (base.isEmpty())
+        base = "Prophet 12";
+    int digits = found.size() > 99 ? 3 : 2, n = 0;
+    juce::String lastDir;
+    for (size_t i = 0; i < found.size(); i++) {
+        auto dir = folder;
+        if (many) {
+            juce::String name = base;
+            if (severalBanks && banks[i] >= 0)
+                name << " - " << (banks[i] < 4 ? "User " : "Factory ") << (banks[i] % 4 + 1);
+            dir = folder.getChildFile(name);
+            dir.createDirectory();
+            if (name != lastDir) {
+                lastDir = name;
+                n = 0;
+            }
+        }
+        juce::XmlElement xml("PROBLEM12PROGRAM");
+        Problem12Processor::programToXml(found[i], xml);
+        juce::MemoryOutputStream out;
+        xml.writeTo(out);
+        juce::String file = many ? juce::String(++n).paddedLeft('0', digits) + " " + juce::String(found[i].name) : juce::String(found[i].name);
+        pfio::put(dir, file + Problem12Processor::FILE_EXT, out.getMemoryBlock(), r);
+    }
+}
+
+void Panel::importPrograms()
+{
+    auto home = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
+    auto start = home.getChildFile("Downloads").isDirectory() ? home.getChildFile("Downloads") : home;
+    auto *fc = new juce::FileChooser("Import programs (.problem12, Prophet 12 .syx, or a .zip of them)", start,
+                                     juce::String("*") + Problem12Processor::FILE_EXT + ";*.syx;*.zip", true, false, &pfio::window(*this));
+    juce::Component::SafePointer<Panel> self(this);
+    fc->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems,
+                    [fc, self](const juce::FileChooser &c) {
+                        auto files = c.getResults();
+                        if (!files.isEmpty()) {
+                            auto folder = Problem12Processor::programFolder();
+                            folder.createDirectory();
+                            juce::Array<juce::File> ours;
+                            pfio::Result r;
+                            int programs = 0;
+                            constexpr int MAXBYTES = 8 << 20;  /* (all four banks are under 0.5 MB) */
+                            for (auto &f : files) {
+                                if (f.hasFileExtension("syx")) {
+                                    juce::MemoryBlock mb;
+                                    if (f.getSize() <= MAXBYTES && f.loadFileAsData(mb))
+                                        syxToFolder(mb, f.getFileName(), folder, r, programs);
+                                    else
+                                        r.failed++;
+                                    continue;
+                                }
+                                ours.add(f);
+                                if (f.hasFileExtension("zip")) {   /* a zip's .syx files (its own programs follow below) */
+                                    juce::ZipFile zip(f);
+                                    for (int i = 0; i < zip.getNumEntries(); i++) {
+                                        auto *e = zip.getEntry(i);
+                                        auto name = e->filename.replaceCharacter('\\', '/').fromLastOccurrenceOf("/", false, false);
+                                        if (!name.endsWithIgnoreCase(".syx") || name.startsWith("._") || e->filename.contains("__MACOSX")
+                                            || e->isSymbolicLink || e->uncompressedSize > MAXBYTES)
+                                            continue;
+                                        std::unique_ptr<juce::InputStream> in(zip.createStreamForEntry(i));
+                                        juce::MemoryBlock mb;
+                                        if (in != nullptr && in->readIntoMemoryBlock(mb, MAXBYTES) > 0) {
+                                            syxToFolder(mb, name, folder, r, programs);
+                                            r.other--;        /* (the zip's own count below takes it for "not a program") */
+                                        }
+                                    }
+                                }
+                            }
+                            if (!ours.isEmpty()) {
+                                auto z = pfio::importFiles(ours, folder, Problem12Processor::FILE_EXT, true);
+                                r.added += z.added;
+                                r.same += z.same;
+                                r.other += z.other;
+                                r.failed += z.failed;
+                            }
+                            r.other = juce::jmax(0, r.other);
+                            if (self != nullptr) {
+                                if (r.added > 0)
+                                    self->proc.rescanUser();
+                                juce::String text = pfio::summary(r, "program");
+                                if (programs > 0)
+                                    text = juce::String(programs) + " Prophet 12 program" + (programs == 1 ? "" : "s") + " found in the .syx.\n" + text
+                                           + "\nThey are under PROGRAMS (a bank's in a folder named after the file).";
+                                pfio::tell(*self, "IMPORT", text);
+                                self->repaint();
+                            }
+                        }
+                        juce::MessageManager::callAsync([fc] { delete fc; });
+                    });
+}
+
+void Panel::exportSyx()
+{
+    auto home = juce::File::getSpecialLocation(juce::File::userHomeDirectory);
+    auto name = juce::File::createLegalFileName(proc.programName().trim());
+    auto start = home.getChildFile("Downloads").isDirectory() ? home.getChildFile("Downloads") : home;
+    auto *fc = new juce::FileChooser("Export the program as a Prophet 12 .syx (its edit buffer)",
+                                     start.getChildFile((name.isEmpty() ? juce::String("PROBLEM 12") : name) + ".syx"), "*.syx", true, false,
+                                     &pfio::window(*this));
+    juce::Component::SafePointer<Panel> self(this);
+    Program p = proc.currentProgram();
+    std::snprintf(p.name, NAME_LEN, "%s", proc.programName().substring(0, NAME_LEN - 1).toRawUTF8());
+    fc->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting,
+                    [fc, self, p](const juce::FileChooser &c) {
+                        auto f = c.getResult();
+                        if (f != juce::File()) {
+                            if (!f.hasFileExtension("syx"))
+                                f = f.withFileExtension("syx");
+                            auto bytes = pt::programToSysex(p, true);
+                            bool ok = f.replaceWithData(bytes.data(), bytes.size());
+                            if (self != nullptr)
+                                pfio::tell(*self, "EXPORT", ok ? "\"" + juce::String(p.name) + "\" written for a Prophet 12:\n" + f.getFullPathName()
+                                                                       + "\n\nSend it with SysEx Librarian or MIDI-OX; it lands in the edit buffer."
+                                                                 : "Could not write " + f.getFullPathName());
+                        }
+                        juce::MessageManager::callAsync([fc] { delete fc; });
+                    });
 }
 
 void Panel::tapTempo()

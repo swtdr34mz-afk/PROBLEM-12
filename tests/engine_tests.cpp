@@ -14,6 +14,8 @@
  *   (P12_QUICK=1: without the long sweep of every program at every rate) */
 #include "Engine.h"
 #include "Presets.h"
+#include "Syx.h"
+#include <cstring>
 #include <cmath>
 #include <complex>
 #include <cstdio>
@@ -367,6 +369,69 @@ int main()
                 ok &= finite(x) && peak(x) <= 1.0f;
             }
         check(ok, "FEEDBACK at its limits, resonance and drive up: finite, bounded");
+    }
+
+    /* Prophet 12 SysEx: every factory program out as an edit buffer and as a program dump, a bank of them back in,
+     * the same program (all but what the Prophet 12 does not keep: layer volume, FM mode; synced rates as note values) */
+    {
+        std::vector<uint8_t> bank;
+        bool sizes = true;
+        for (int i = 0; i < NFACTORY; i++) {
+            auto a = programToSysex(FACTORY[i], i % 2 == 0, 0, i);
+            sizes &= a.size() == (i % 2 == 0 ? 4u : 6u) + 1171u + 1u && a.front() == 0xF0 && a.back() == 0xF7;
+            for (size_t k = 1; k + 1 < a.size(); k++)
+                sizes &= a[k] < 0x80;
+            bank.insert(bank.end(), a.begin(), a.end());
+        }
+        check(sizes, "SysEx out: 1171 packed bytes, every data byte under 0x80, F0 .. F7");
+        std::vector<Program> back;
+        int n = sysexToPrograms(bank.data(), bank.size(), back);
+        bool same = n == NFACTORY;
+        std::string bad;
+        for (int i = 0; same && i < NFACTORY; i++) {
+            const Program &a = FACTORY[i], &b = back[(size_t)i];
+            same &= std::strcmp(a.name, b.name) == 0 && a.prog[G_LAYER_MODE] == b.prog[G_LAYER_MODE] && a.prog[G_SPLIT_POINT] == b.prog[G_SPLIT_POINT];
+            for (int l = 0; l < 2; l++)
+                for (int q = 0; q < NLAYER; q++) {
+                    if (q == L_LAYER_VOL || q == L_FM_MODE)
+                        continue;
+                    bool lossy = false;
+                    for (int k = 0; k < 4; k++) {
+                        lossy |= q == lfoP(k, LF_FREQ) && a.layer[l][lfoP(k, LF_SYNC)];
+                        lossy |= q == dlyP(k, D_TIME) && a.layer[l][dlyP(k, D_SYNC)];
+                    }
+                    if (lossy)
+                        continue;
+                    if (a.layer[l][q] != b.layer[l][q]) {
+                        same = false;
+                        bad = std::string(" (") + a.name + ": " + LAYER[q].id + " " + std::to_string(a.layer[l][q]) + " > " + std::to_string(b.layer[l][q]) + ")";
+                    }
+                }
+        }
+        check(same, "SysEx: the 20 programs out and back in, the same" + bad);
+        /* a hand-made dump: bytes over 127 (FM 254, feedback +127, a name) unpacked right */
+        uint8_t raw[1024] = {};
+        raw[7] = 254;                       /* Osc 1 FM */
+        raw[97] = 254;                      /* Feedback +127 */
+        raw[90] = 164;                      /* LPF 164 */
+        const char *nm = "Tangram";
+        std::memcpy(raw + 480, nm, 7);
+        for (int k = 7; k < 20; k++)
+            raw[480 + k] = ' ';
+        raw[288] = 2;
+        Program in;
+        programInit(in);
+        rawToProgram(raw, in);
+        auto msg = programToSysex(in);
+        std::vector<Program> one;
+        sysexToPrograms(msg.data(), msg.size(), one);
+        check(one.size() == 1 && one[0].layer[0][oscP(0, O_FM)] == 127 && one[0].layer[0][L_FB_AMT] == 127 && one[0].layer[0][L_CUTOFF] == 164
+                  && std::strcmp(one[0].name, "Tangram") == 0 && one[0].prog[G_LAYER_MODE] == LM_STACK,
+              "SysEx: values over 127 and the name survive the packing");
+        /* not a Prophet 12's (a Pro 2's, ID 2C): left alone */
+        msg[2] = 0x2C;
+        one.clear();
+        check(sysexToPrograms(msg.data(), msg.size(), one) == 0, "SysEx: another synth's dump is not taken for a program");
     }
 
     std::printf("\n%d checks, %d failed\n", checks, fails);

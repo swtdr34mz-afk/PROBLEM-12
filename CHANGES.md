@@ -4,6 +4,11 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.3.0
+- New: Prophet 12 SysEx. WRITE > Import... now also takes .syx files (a single program, a bank or all banks, also inside a .zip): every program comes in as a program of your own, a bank in a folder named after the file.
+- New: WRITE > Export .syx writes the current program as a Prophet 12 edit buffer dump, to send to the hardware.
+- Both layers, split / stack, the mod matrix, LFOs, delays, arp and the name come across; FM, AM and the LFO rate use half the hardware's steps.
+
 ## 1.2.0
 New: your own phone page. Tap EDIT on the phone to choose what is on it - hide controls, add any other control of PROBLEM 12, move and rename them, pick knob, fader or list and make your own tabs. Saved on this computer; DEFAULT brings the original page back.
 

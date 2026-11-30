@@ -65,7 +65,7 @@ juce_add_binary_data(Problem12Data SOURCES
     fonts/AnonymousPro-Bold.ttf
     res/swtdr34mz-tag.png)
 
-set(P12_ENGINE dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp dsp/Waves.cpp)
+set(P12_ENGINE dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp dsp/Waves.cpp dsp/Syx.cpp)
 target_sources(Problem12 PRIVATE
     swtd-remote/SwtdRemote.cpp
     src/PluginProcessor.cpp
