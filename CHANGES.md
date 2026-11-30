@@ -4,6 +4,11 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.3.1
+- Fixed: Prophet 12 .syx files came in empty. The Prophet 12 keeps a program's values grouped by kind, not in its NRPN order; PROBLEM 12 now reads (and writes) that layout, checked against all 396 factory programs. Names, split/stack, oscillators, filters, envelopes, LFOs, delays, mod slots, unison and arp now come across.
+- The Prophet 12 desktop module's own dumps are read too.
+- If you imported a .syx with 1.3.0, delete that folder (WRITE > Folder) and import the file again.
+
 ## 1.3.0
 - New: Prophet 12 SysEx. WRITE > Import... now also takes .syx files (a single program, a bank or all banks, also inside a .zip): every program comes in as a program of your own, a bank in a folder named after the file.
 - New: WRITE > Export .syx writes the current program as a Prophet 12 edit buffer dump, to send to the hardware.

@@ -411,14 +411,14 @@ int main()
         check(same, "SysEx: the 20 programs out and back in, the same" + bad);
         /* a hand-made dump: bytes over 127 (FM 254, feedback +127, a name) unpacked right */
         uint8_t raw[1024] = {};
-        raw[7] = 254;                       /* Osc 1 FM */
-        raw[97] = 254;                      /* Feedback +127 */
-        raw[90] = 164;                      /* LPF 164 */
+        raw[32] = 254;                      /* Osc 1 FM */
+        raw[94] = 254;                      /* Feedback +127 */
+        raw[85] = 164;                      /* LPF 164 */
         const char *nm = "Tangram";
-        std::memcpy(raw + 480, nm, 7);
+        std::memcpy(raw + 402, nm, 7);
         for (int k = 7; k < 20; k++)
-            raw[480 + k] = ' ';
-        raw[288] = 2;
+            raw[402 + k] = ' ';
+        raw[425] = 1;                       /* stack */
         Program in;
         programInit(in);
         rawToProgram(raw, in);
