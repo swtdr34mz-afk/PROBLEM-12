@@ -4,9 +4,9 @@
  *
  * A Prophet 12 program travels as F0 01 2A 02 <bank> <program> <1171 bytes> F7 (a program dump; a bank or "all banks"
  * file is many of them one after the other) or F0 01 2A 03 <1171 bytes> F7 (the edit buffer). The 1171 bytes are
- * 1024 bytes packed seven to eight (each group of seven led by a byte of their top bits). The 1024 bytes are the
- * program's parameters at their NRPN numbers (the manual's appendix D): layer A from 0, layer B from 512, the name
- * at 480 (and 992), split point and A/B mode only in layer A's part. */
+ * 1024 bytes packed seven to eight (each group of seven led by a byte of their top bits). The 1024 bytes: layer A
+ * from 0, layer B from 512, each grouped by kind (NOT at the NRPN numbers; see Syx.cpp), the name at 402 (and 914).
+ * The desktop module calls itself 2B, the keyboard 2A. */
 #pragma once
 #include "Params.h"
 #include <cstddef>
