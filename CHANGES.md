@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.1.0
+New: PHONE REMOTE. Click PHONE on the panel, switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets big knobs for the filter, the envelopes and the character, Arp / Unison / Glide, Hold, Panic and the program buttons - nothing to install. Every PROBLEM 12 in a project has its own code. Windows may ask once about network access: allow it for private networks.
+
 ## 1.0.2
 <!-- no-announce -->
 New: a Mac installer (.pkg). Double-click it and the VST3, the AU and the standalone app go into the right folders - no copying and no Terminal (xattr) step any more. The first time, macOS asks once: System Settings -> Privacy & Security -> Open Anyway. Under Customize you can leave parts out.

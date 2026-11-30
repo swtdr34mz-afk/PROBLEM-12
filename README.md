@@ -49,6 +49,11 @@ Hüllkurven als Fader. LFO, Envelope 3/4 und der Mod-Slot werden per Taster (bzw
 zeigt, was du zuletzt angefasst hast, mit Wert. Klick auf einen Knopf mit Auswahl (Shape, Destination, Source …)
 öffnet die Liste. **Desktop View** führt zurück; die Ansicht merkt sich das Projekt.
 
+**PHONE** (oben rechts): Handy-Fernbedienung über WLAN. Einschalten, QR-Code mit der Handy-Kamera scannen – das Handy
+zeigt große Regler für Filter, Hüllkurven und Character, Arp / Unison / Glide, Hold, Panic und die Programme. Nichts zu
+installieren, Handy und Computer nur im selben WLAN. Jede PROBLEM-12-Instanz hat ihren eigenen Code; „New link" macht
+alte Codes ungültig. Windows fragt beim ersten Einschalten evtl. nach Netzwerkzugriff – für private Netzwerke erlauben.
+
 MIDI: CC 1 Modwheel, CC 2 Breath, CC 4 Fuß, CC 11 Expression, CC 16/17 Touch-Slider 1/2 Position, CC 18/19 Slider-Druck,
 CC 64 Sustain, **CC 74 verschiebt den Cutoff um die Knopfstellung** (64 = genau die Knopfstellung), Aftertouch,
 Pitchbend (Bereich je Layer auf der GLIDE-Seite).
