@@ -9,6 +9,7 @@
 #include <atomic>
 #include "Engine.h"
 #include "Presets.h"
+#include "SwtdRemote.h"
 
 class Problem12Processor : public juce::AudioProcessor
 {
@@ -124,6 +125,11 @@ public:
     static void programToXml(const pt::Program &p, juce::XmlElement &x);
     static bool programFromXml(const juce::XmlElement &x, pt::Program &p);
 
+    /* the phone remote (swtd-remote/): layer A's main knobs, the programs, HOLD and PANIC from a phone on the Wi-Fi.
+     * Declared last: made after everything it reaches, gone before it. */
+    swtd::remote::Remote remote{"PROBLEM 12", juce::Colour(0xffe8382f), this};
+
 private:
+    void setupRemote();
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Problem12Processor)
 };

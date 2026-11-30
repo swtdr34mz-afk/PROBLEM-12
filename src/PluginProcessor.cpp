@@ -63,6 +63,39 @@ Problem12Processor::Problem12Processor()
     loadUserPrograms();
     live = FACTORY[0];
     applyProgram(FACTORY[0], true);
+    setupRemote();
+}
+
+/* the phone remote: what a phone on the Wi-Fi gets (layer A), the programs, HOLD and PANIC */
+void Problem12Processor::setupRemote()
+{
+    using K = swtd::remote::Kind;
+    auto a = [](const char *id) { return juce::String("a_") + id; };
+    for (auto [id, label] : {std::pair{"cutoff", "Cutoff"}, {"reso", "Resonance"}, {"fenv_amt", "Env Amount"}, {"keyamt", "Key Amount"},
+                             {"hpf_cut", "HPF"}, {"drive", "Drive"}})
+        remote.addParam(a(id), label, "FILTER");
+    for (auto [id, label] : {std::pair{"fatt", "F Attack"}, {"fdec", "F Decay"}, {"fsus", "F Sustain"}, {"frel", "F Release"},
+                             {"aatt", "A Attack"}, {"adec", "A Decay"}, {"asus", "A Sustain"}, {"arel", "A Release"}})
+        remote.addParam(a(id), label, "ENVELOPES");
+    for (auto [id, label] : {std::pair{"girth", "Girth"}, {"air", "Air"}, {"hack", "Hack"}, {"decimate", "Decimation"},
+                             {"fb_amt", "Feedback"}, {"dist", "Distortion"}, {"slop", "Slop"}, {"sub", "Sub Octave"}})
+        remote.addParam(a(id), label, "CHARACTER");
+    remote.addParam(a("arp_on"), "Arp", "PERFORM", K::toggle);
+    remote.addParam(a("unison"), "Unison", "PERFORM", K::toggle);
+    remote.addParam(a("glide"), "Glide", "PERFORM", K::toggle);
+    remote.addParam(a("arp_mode"), "Arp Mode", "PERFORM", K::choice);
+    remote.addParam(a("uni_detune"), "Detune", "PERFORM");
+    remote.addParam(a("layer_vol"), "Volume", "PERFORM");
+    remote.addAction("hold", "Hold", "PERFORM", [this] { command(C_HOLD, holdNow.load() ? 0 : 1); }, K::pad);
+    remote.addAction("panic", "Panic", "PERFORM", [this] { command(C_PANIC); }, K::pad);
+    remote.setLitGetter("hold", [this] { return holdNow.load(); });
+    remote.setPresetHooks([this](int d) {
+                              const int n = programCount();
+                              if (n > 0)
+                                  setCurrentProgram((juce::jlimit(0, n - 1, program) + d + n) % n);
+                          },
+                          [this] { return programName(); });
+    remote.start();
 }
 
 int Problem12Processor::value(int l, int p) const { return (int)std::lround(lparam[l][p]->convertFrom0to1(lparam[l][p]->getValue())); }

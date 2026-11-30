@@ -999,6 +999,9 @@ Panel::Problem12Panel(Problem12Processor &p) : proc(p)
     target = nullptr;
     deskPage.setVisible(view() == 0);
     overPage.setVisible(view() == 1);
+    phone = proc.remote.makeButton(juce::Colour(0xffd9d9d9), juce::Colour(0xff1c1c1e));
+    addAndMakeVisible(*phone);
+    placePhone();
     startTimerHz(30);
 }
 Panel::~Problem12Panel()
@@ -1575,12 +1578,20 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         paintDesk(g, sc);
 }
 
+/* PHONE: beside FADERS & KNOBS VIEW on the desktop module, above the auxiliary envelopes in the other view */
+void Panel::placePhone()
+{
+    if (phone != nullptr)
+        phone->setBounds(view() == 1 ? juce::Rectangle<int>(1542, 12, 96, 24) : juce::Rectangle<int>(1290, 34, 96, 24));
+}
+
 void Panel::setView(int v)
 {
     v = juce::jlimit(0, 1, v);
     proc.uiView = v;
     deskPage.setVisible(v == 0);
     overPage.setVisible(v == 1);
+    placePhone();
     backgroundScale = 0.0f;
     background = juce::Image();
     if (onViewChanged)

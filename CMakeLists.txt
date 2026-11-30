@@ -67,12 +67,13 @@ juce_add_binary_data(Problem12Data SOURCES
 
 set(P12_ENGINE dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp dsp/Waves.cpp)
 target_sources(Problem12 PRIVATE
+    swtd-remote/SwtdRemote.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Look.cpp
     ${P12_ENGINE})
 
-target_include_directories(Problem12 PRIVATE dsp src)
+target_include_directories(Problem12 PRIVATE dsp src swtd-remote)
 
 target_compile_definitions(Problem12 PUBLIC
     JUCE_WEB_BROWSER=0
@@ -92,8 +93,8 @@ target_link_libraries(Problem12 PRIVATE
 option(P12_SNAPSHOT "build Problem12Shot, the editor's picture" OFF)
 if(P12_SNAPSHOT)
     juce_add_console_app(Problem12Shot PRODUCT_NAME "Problem12Shot")
-    target_sources(Problem12Shot PRIVATE tools/snapshot.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp ${P12_ENGINE})
-    target_include_directories(Problem12Shot PRIVATE dsp src)
+    target_sources(Problem12Shot PRIVATE tools/snapshot.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp ${P12_ENGINE})
+    target_include_directories(Problem12Shot PRIVATE dsp src swtd-remote)
     target_compile_definitions(Problem12Shot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
         JucePlugin_Build_Standalone=0)
     target_link_libraries(Problem12Shot PRIVATE Problem12Data juce::juce_audio_utils juce::juce_recommended_config_flags)

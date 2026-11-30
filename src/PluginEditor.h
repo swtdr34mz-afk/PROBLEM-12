@@ -26,6 +26,8 @@ class Problem12Panel : public juce::Component, private juce::Timer
 public:
     static constexpr int W = 1700, H = 760;
     explicit Problem12Panel(Problem12Processor &);
+    std::unique_ptr<juce::Component> phone;      /* PHONE: the phone remote's QR code (both views) */
+    void placePhone();
     ~Problem12Panel() override;
     void paint(juce::Graphics &) override;
 
