@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.4.3
+- The help button no longer covers the PHONE button in the Faders & Knobs view.
+
 ## 1.4.2
 <!-- no-announce -->
 - Programs imported from a .syx without a name are now saved as PROBLEM 12 import.

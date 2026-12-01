@@ -1736,7 +1736,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
 void Panel::placePhone()
 {
     if (phone != nullptr)
-        phone->setBounds(view() == 1 ? juce::Rectangle<int>(1542, 12, 96, 24) : juce::Rectangle<int>(1290, 34, 96, 24));
+        phone->setBounds(view() == 1 ? juce::Rectangle<int>(1466, 12, 96, 24) : juce::Rectangle<int>(1290, 34, 96, 24));
 }
 
 void Panel::setView(int v)
@@ -1963,7 +1963,7 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     addAndMakeVisible(help);
-    help.place(0.94f, 0.056f, 0.014f);
+    help.place(0.94f, 0.032f, 0.014f);
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
@@ -1974,7 +1974,7 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
 
 void Problem12Editor::resized()
 {
-    help.place(0.94f, 0.056f, 0.014f);
+    help.place(0.94f, 0.032f, 0.014f);
     float s = (float)getWidth() / (float)Problem12Panel::W;
     zoom.resized();
     if (!sized)
