@@ -1,3 +1,4 @@
+#include <cstdlib>
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
 /* A picture of the editor (a PNG), without a window: for checking the panel's drawing.
@@ -47,6 +48,10 @@ int main(int argc, char **argv)
     for (auto *c : ed->getChildren())
         if (auto *p = dynamic_cast<Problem12Panel *>(c))
             panel = p;
+    if (const char *th = std::getenv("P12_THEME"); th != nullptr && panel != nullptr) {   /* (P12_THEME=1: the RADIO look) */
+        p12ui::setTheme(std::atoi(th));
+        panel->redrawPanel();
+    }
     if (argc > 5 && panel != nullptr) {
         panel->show((Problem12Panel::Sec)std::atoi(argv[5]), argc > 6 ? std::atoi(argv[6]) : 0);
         if (argc > 7)

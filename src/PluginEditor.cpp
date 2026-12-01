@@ -343,6 +343,12 @@ public:
         auto r = getLocalBounds().toFloat();
         g.setColour(col::oledBg);
         g.fillRect(r);
+        if (theme == RADIO) {                    /* (RADIO: a car radio's dot-matrix LCD, its unlit dots faintly showing) */
+            g.setColour(col::oled.withAlpha(0.055f));
+            for (float y = r.getY() + 1.0f; y < r.getBottom(); y += 2.5f)
+                for (float x = r.getX() + 1.0f; x < r.getRight(); x += 2.5f)
+                    g.fillRect(x, y, 1.6f, 1.6f);
+        }
         auto tabs = panel.tabs();
         int t = juce::jlimit(0, juce::jmax(0, (int)tabs.size() - 1), panel.tab);
         const Panel::Tab *tb = tabs.empty() ? nullptr : &tabs[(size_t)t];
@@ -530,7 +536,9 @@ private:
     void text(juce::Graphics &g, const juce::String &s, juce::Rectangle<float> r, float size, Face f, juce::Justification j,
               juce::Colour c = col::oled)
     {
-        /* the OLED's own glow under each line */
+        /* the OLED's own glow under each line (RADIO: the LCD's blocky letters) */
+        if (theme == RADIO && f != Face::mono)
+            f = Face::mono, size *= 1.06f;
         g.setFont(font(f, size));
         g.setColour(c.withAlpha(0.18f));
         g.drawText(s, r.translated(0.0f, 0.6f), j, true);
@@ -1118,6 +1126,7 @@ Panel::Problem12Panel(Problem12Processor &p) : proc(p)
 {
     /* the graphics and the light as they were left (any instance) */
     rvart::setHQ(winsize::setting("PROBLEM 12", "hq", 1.0) > 0.5);
+    setTheme(winsize::setting("PROBLEM 12", "theme", 0.0) > 0.5 ? RADIO : STUDIO);
     {
         auto l = rvart::scene((int)winsize::setting("PROBLEM 12", "lightScene", 0.0));
         l.u = (float)winsize::setting("PROBLEM 12", "lampU", l.u);
@@ -1154,6 +1163,16 @@ Panel::Problem12Panel(Problem12Processor &p) : proc(p)
         gb->faceH = 15.0f;
         gb->setBounds(juce::Rectangle<float>(66.0f, 26.0f).withCentre({1510.0f, 17.0f}).toNearestInt());
         gb->label = "GRAPHICS HQ";
+        /* RADIO: the 90s car radio look (black plastic, silver, red light, a red LCD); off: STUDIO */
+        auto *rb = add<Btn>([this] {
+            setTheme(theme == RADIO ? STUDIO : RADIO);
+            winsize::remember("PROBLEM 12", {{"theme", theme == RADIO ? 1.0 : 0.0}});
+            redrawPanel();
+        }, [] { return theme == RADIO; }, 9003);
+        rb->faceW = 30.0f;
+        rb->faceH = 15.0f;
+        rb->setBounds(juce::Rectangle<float>(66.0f, 26.0f).withCentre({1350.0f, 17.0f}).toNearestInt());
+        rb->label = "RADIO";
     }
     target = nullptr;
     phone = proc.remote.makeButton(juce::Colour(0xffd9d9d9), juce::Colour(0xff1c1c1e));

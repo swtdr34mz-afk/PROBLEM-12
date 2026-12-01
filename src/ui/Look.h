@@ -22,10 +22,29 @@ namespace col
 {
 /* graphite and amber: a bead-blasted graphite aluminium sheet, cream legends, amber for what speaks (the section
  * names, the LEDs, the lit buttons, the display) */
-const juce::Colour panel{0xff303236}, amber{0xffffa733}, amberPrint{0xffe39a3b}, legend{0xffe9e2d2}, dim{0xffa8a196},
-    amberLed{0xffffa020}, accent{0xffd49a3c}, oledBg{0xff0b0603}, oled{0xffffb648}, oledDim{0xff8c5a20}, cap{0xffc3c4c6};
+const juce::Colour panel{0xff303236}, amberLed{0xffffa020}, cap{0xffc3c4c6}, dim{0xffa8a196};
+/* (the colours a look changes: the desktop's STUDIO look by default; RADIO sets its own, setTheme) */
+inline juce::Colour amber{0xffffa733}, amberPrint{0xffe39a3b}, legend{0xffe9e2d2}, accent{0xffd49a3c}, frameTitle{0xffe9e2d2},
+    oledBg{0xff0b0603}, oled{0xffffb648}, oledDim{0xff8c5a20};
 /* (the old names, for the MPC skin's code) */
-const juce::Colour red = amber, redPrint = amberPrint, redLed = amberLed;
+inline const juce::Colour red{0xffffa733}, redPrint{0xffe39a3b}, redLed{0xffffa020};
+}
+/* the desktop panel's look: STUDIO (black, amber frames) or RADIO (a 90s car radio: black plastic, silver trim, red
+ * lighting and a red LCD) */
+enum Theme { STUDIO = 0, RADIO = 1 };
+inline int theme = STUDIO;
+inline void setTheme(int t)
+{
+    theme = t;
+    const bool r = t == RADIO;
+    col::amber = r ? juce::Colour(0xffff3a28) : juce::Colour(0xffffa733);
+    col::amberPrint = r ? juce::Colour(0xffe0402e) : juce::Colour(0xffe39a3b);
+    col::legend = r ? juce::Colour(0xffd4d7dc) : juce::Colour(0xffe9e2d2);
+    col::accent = r ? juce::Colour(0xffa9adb4) : juce::Colour(0xffd49a3c);
+    col::frameTitle = r ? juce::Colour(0xffff4632) : juce::Colour(0xffe9e2d2);
+    col::oledBg = r ? juce::Colour(0xff160403) : juce::Colour(0xff0b0603);
+    col::oled = r ? juce::Colour(0xffff3b26) : juce::Colour(0xffffb648);
+    col::oledDim = r ? juce::Colour(0xff6e1a12) : juce::Colour(0xff8c5a20);
 }
 
 enum class Face { label, title, logo, mono };

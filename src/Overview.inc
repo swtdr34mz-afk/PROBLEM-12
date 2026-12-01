@@ -177,22 +177,32 @@ public:
         auto r = getLocalBounds().toFloat();
         g.setColour(col::oledBg);
         g.fillRect(r);
+        const bool radio = theme == RADIO;
+        /* RADIO: a car radio's dot-matrix LCD (its unlit dots faintly showing), its letters blocky, all in capitals */
+        auto lcd = [radio](Face f, float size) { return radio ? font(Face::mono, size * 1.08f) : font(f, size); };
+        auto up = [radio](const String &t) { return radio ? t.toUpperCase() : t; };
+        if (radio) {
+            g.setColour(col::oled.withAlpha(0.07f));
+            for (float y = r.getY() + 1.0f; y < r.getBottom(); y += 2.5f)
+                for (float x = r.getX() + 1.0f; x < r.getRight(); x += 2.5f)
+                    g.fillRect(x, y, 1.5f, 1.5f);
+        }
         /* the header: the layer, the program, the layer mode */
         auto badge = Rectangle<float>(8.0f, 7.0f, 18.0f, 16.0f);
         g.setColour(col::oled);
         g.fillRoundedRectangle(badge, 2.0f);
         g.setColour(col::oledBg);
-        g.setFont(font(Face::title, 13.5f));
+        g.setFont(lcd(Face::title, 13.5f));
         g.drawText(panel.layer() ? "B" : "A", badge, Justification::centred, false);
         int pg = panel.proc.getCurrentProgram();
         String num = pg < NFACTORY ? "F" + String(pg + 1).paddedLeft('0', 2) : "U" + String(pg - NFACTORY + 1).paddedLeft('0', 2);
         g.setColour(col::oled);
-        g.setFont(font(Face::label, 13.5f));
-        g.drawText(num + "  " + panel.proc.programName() + (panel.proc.compare ? "  (compare)" : ""), Rectangle<float>(32.0f, 5.0f, r.getWidth() - 110.0f, 20.0f),
+        g.setFont(lcd(Face::label, 13.5f));
+        g.drawText(num + "  " + up(panel.proc.programName()) + (panel.proc.compare ? "  (compare)" : ""), Rectangle<float>(32.0f, 5.0f, r.getWidth() - 110.0f, 20.0f),
                    Justification::centredLeft, true);
         static const char *const LM[3] = {"SINGLE", "STACK A+B", "SPLIT A|B"};
         g.setColour(col::oledDim.brighter(0.3f));
-        g.setFont(font(Face::title, 11.5f));
+        g.setFont(lcd(Face::title, 11.5f));
         g.drawText(LM[jlimit(0, 2, panel.proc.progValue(G_LAYER_MODE))], Rectangle<float>(r.getWidth() - 86.0f, 5.0f, 78.0f, 20.0f),
                    Justification::centredRight, false);
         g.setColour(col::oledDim.withAlpha(0.6f));
@@ -201,17 +211,17 @@ public:
         auto body = Rectangle<float>(8.0f, 31.0f, r.getWidth() - 16.0f, r.getHeight() - 52.0f);
         if (recent()) {
             g.setColour(col::oledDim.brighter(0.5f));
-            g.setFont(font(Face::label, 13.0f));
+            g.setFont(lcd(Face::label, 13.0f));
             g.drawText(panel.touchName, body.withHeight(18.0f), Justification::centred, true);
             g.setColour(col::oled);
             String v = panel.touchValue ? panel.touchValue() : String();
             float size = v.length() > 16 ? 19.0f : 27.0f;
-            g.setFont(font(Face::logo, size));
+            g.setFont(lcd(Face::logo, size));
             g.drawFittedText(v, body.withTrimmedTop(18.0f).toNearestInt(), Justification::centred, 1, 0.7f);
         } else {
             g.setColour(col::oled);
-            g.setFont(font(Face::logo, 25.0f));
-            g.drawFittedText(panel.proc.programName(), body.toNearestInt(), Justification::centred, 1, 0.7f);
+            g.setFont(lcd(Face::logo, 25.0f));
+            g.drawFittedText(up(panel.proc.programName()), body.toNearestInt(), Justification::centred, 1, 0.7f);
         }
         /* the foot: the voices, the quality */
         bool twelve = panel.proc.apvts.getRawParameterValue("voices")->load() > 0.5f;
@@ -219,7 +229,7 @@ public:
         g.setColour(col::oledDim.withAlpha(0.6f));
         g.fillRect(8.0f, r.getHeight() - 21.0f, r.getWidth() - 16.0f, 1.0f);
         g.setColour(col::oledDim.brighter(0.3f));
-        g.setFont(font(Face::title, 11.0f));
+        g.setFont(lcd(Face::title, 11.0f));
         g.drawText(String(twelve ? "12 VOICES" : "6 VOICES") + "   " + (high ? "HIGH (2x)" : "ECO"), Rectangle<float>(8.0f, r.getHeight() - 19.0f, r.getWidth() - 16.0f, 16.0f),
                    Justification::centredLeft, false);
         g.drawText("PROBLEM 12", Rectangle<float>(8.0f, r.getHeight() - 19.0f, r.getWidth() - 16.0f, 16.0f), Justification::centredRight, false);
@@ -570,7 +580,11 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
     g.fillAll(Colour(0xff0c0c0d));
     auto metal = all.withTrimmedLeft(CAP).withTrimmedRight(CAP);
     /* the desktop look (as REEVES and TREEGONE): a deep black powder-coated sheet, the lamp's pool on it */
-    g.setGradientFill(ColourGradient(Colour(0xff111113), 0.0f, metal.getY(), Colour(0xff0a0a0b), 0.0f, metal.getBottom(), false));
+    const bool radio = theme == RADIO;           /* (RADIO: a 90s car radio's front, black plastic, silver, red light) */
+    if (radio)
+        g.setGradientFill(ColourGradient(Colour(0xff17181a), 0.0f, metal.getY(), Colour(0xff0b0b0c), 0.0f, metal.getBottom(), false));
+    else
+        g.setGradientFill(ColourGradient(Colour(0xff111113), 0.0f, metal.getY(), Colour(0xff0a0a0b), 0.0f, metal.getBottom(), false));
     g.fillRect(metal);
     {
         Random rnd(1212);                        /* (its fine texture) */
@@ -584,6 +598,29 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
     /* the end cheeks: dark anodised aluminium */
     drawMetalCheek(g, {0.0f, 0.0f, CAP, (float)H}, false, 11);
     drawMetalCheek(g, {(float)W - CAP, 0.0f, CAP, (float)H}, true, 23);
+    if (radio) {
+        /* RADIO: the cheeks bright brushed silver, and the faceplate's chrome edge round the black plastic */
+        for (auto cr : {Rectangle<float>(0.0f, 0.0f, CAP, (float)H), Rectangle<float>((float)W - CAP, 0.0f, CAP, (float)H)}) {
+            ColourGradient sv(Colour(0xffd9dce0).withAlpha(0.55f), cr.getX(), 0.0f, Colour(0xff8d9197).withAlpha(0.55f), cr.getRight(), 0.0f, false);
+            sv.addColour(0.5, Colour(0xffeef0f2).withAlpha(0.62f));
+            g.setGradientFill(sv);
+            g.fillRect(cr);
+            Random rr((int)cr.getX() + 7);
+            for (int i = 0; i < 260; i++) {           /* (its brushing) */
+                float y = cr.getY() + rr.nextFloat() * cr.getHeight();
+                g.setColour((rr.nextBool() ? Colours::white : Colours::black).withAlpha(0.05f + 0.05f * rr.nextFloat()));
+                g.fillRect(cr.getX() + 2.0f, y, cr.getWidth() - 4.0f, 0.7f);
+            }
+        }
+        auto edge = metal.reduced(3.0f);
+        ColourGradient chrome(Colour(0xfff2f3f5), 0.0f, edge.getY(), Colour(0xff6c7076), 0.0f, edge.getBottom(), false);
+        chrome.addColour(0.3, Colour(0xff9ea2a8));
+        chrome.addColour(0.55, Colour(0xffe4e6e9));
+        g.setGradientFill(chrome);
+        g.drawRoundedRectangle(edge, 7.0f, 2.2f);
+        g.setColour(Colours::black.withAlpha(0.6f));
+        g.drawRoundedRectangle(edge.reduced(1.8f), 6.0f, 0.8f);
+    }
     for (float x : {CAP, (float)W - CAP}) {
         bool left = x < 100.0f;
         g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), x, 0.0f, Colours::transparentBlack, x + (left ? 12.0f : -12.0f), 0.0f, false));
@@ -669,6 +706,7 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
     g.setColour(col::legend);                    /* LIGHT and GRAPHICS HQ (their buttons in the top strip) */
     g.setFont(font(Face::title, 10.5f));
     g.drawText("LIGHT", Rectangle<float>(1430.0f - 40.0f, 25.0f, 80.0f, 14.0f), Justification::centred, false);
+    g.drawText("RADIO", Rectangle<float>(1350.0f - 40.0f, 25.0f, 80.0f, 14.0f), Justification::centred, false);
     g.drawText("GRAPHICS HQ", Rectangle<float>(1510.0f - 45.0f, 25.0f, 90.0f, 14.0f), Justification::centred, false);
 
     /* a few years of use (worn round the knobs played most), and the lamp's reflection here and there */

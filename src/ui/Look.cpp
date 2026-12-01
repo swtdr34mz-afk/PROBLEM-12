@@ -698,7 +698,7 @@ void drawSectionFrame(juce::Graphics &g, juce::Rectangle<float> r, const juce::S
     p.lineTo(gl, r.getY());
     g.setColour(col::accent);
     g.strokePath(p, PathStrokeType(1.5f));
-    g.setColour(col::legend);
+    g.setColour(col::frameTitle);
     g.setFont(f);
     g.drawText(title, Rectangle<float>(gl, r.getY() - 10.0f, gr - gl, 20.0f), Justification::centred, false);
 }

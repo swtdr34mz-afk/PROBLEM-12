@@ -4,6 +4,7 @@
 #include "SwtdHelp.h"
 
 static const swtd::TipText kTips[] = {
+    { "RADIO", u8"Lit: the 90s car radio look, black, silver and red. Off: the studio look." },
     { "LIGHT", u8"The lamp over the panel: scenes, its place, warm or cool, soft or hard." },
     { "GRAPHICS HQ", u8"Lit: the finest picture. Off: lighter, for slower computers." },
     { "PROGRAM DISPLAY", u8"The program; the last control and its value. Click the name for the list." },
