@@ -1,6 +1,6 @@
 # PROBLEM 12
 
-A 12-voice bi-timbral hybrid polysynth in the manner of the **Prophet 12** desktop module, as a **VST3** for Windows,
+A 12-voice bi-timbral hybrid polysynth in the spirit of the **Prophet 12**, with a panel of its own, as a **VST3** for Windows,
 the Mac and Linux, an **AU** for the Mac, an **LV2** and a standalone app for Linux and the Mac, and a plugin for
 **Akai MPC** hardware. By **swtdr34mz**.
 
@@ -35,21 +35,18 @@ Die Plugins laufen auf Apple Silicon und Intel-Macs (eine Datei für beide).
 
 ## Bedienung (kurz auf Deutsch)
 
-Wie am Desktop-Modul: Ein **Select**-Taster (Oszillator 1-4, Character, Tiefpass, Hochpass, Amplifier, Feedback,
-Delay 1-4, LFO 1-4, Envelope 3/4, Modulation, Arpeggiator, Unison, Glide, Global, Split/Stack) holt seinen Bereich ins
-Display. Die **vier Soft-Knobs** über dem Display drehen die vier Werte darunter, die **Soft-Keys** darunter blättern
-die Seiten um. Mit der Maus geht es auch direkt im Display: Wert hoch/runter ziehen (SHIFT: fein), Mausrad, Doppelklick
-setzt zurück, Klick auf eine Auswahl öffnet die Liste. Klick auf den Programmnamen öffnet die Programme; WRITE speichert
-eigene Sounds (`Dokumente/PROBLEM 12/Programs/`). Im WRITE-Fenster: **Import...** nimmt auch Prophet-12-SysEx (`.syx`: ein Programm, eine Bank oder alle Bänke, auch im ZIP) – jede Bank landet als eigener Ordner unter PROGRAMS; **Export .syx** schreibt das aktuelle Programm als Prophet-12-Edit-Buffer zum Senden an die Hardware. **Rechtsklick** auf jeden Regler, Soft-Knob oder Wert: das Menü der
+Ein Panel, alles mit eigenem Poti oder Fader: alle vier Oszillatoren und alle vier Delays als Reihen, die drei
+Hüllkurven als Fader, Master, Arpeggiator, Character, Filter, Feedback. LFO 1-4, Envelope 3/4 und der Mod-Slot werden
+per Taster (bzw. SLOT-Knopf) gewählt. Das Display zeigt das Programm und, was du zuletzt angefasst hast, mit Wert;
+Klick auf den Programmnamen öffnet die Programme. Ziehen hoch/runter (SHIFT: fein), Mausrad, Doppelklick setzt zurück;
+Klick auf einen Knopf mit Auswahl (Shape, Destination, Source …) öffnet die Liste. Klick auf einen Sektionsnamen zoomt
+die Sektion. **Rechtsklick** auf jeden Regler: das Menü der DAW (MIDI Learn, Automation).
+
+WRITE speichert eigene Sounds (`Dokumente/PROBLEM 12/Programs/`). Im WRITE-Fenster: **Import...** nimmt auch
+Prophet-12-SysEx (`.syx`: ein Programm, eine Bank oder alle Bänke, auch im ZIP) – jede Bank landet als eigener Ordner
+unter PROGRAMS; **Export .syx** schreibt das aktuelle Programm als Prophet-12-Edit-Buffer zum Senden an die Hardware.
 
 - **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
-DAW (MIDI Learn, Automation). Klick auf **DISPLAY** unter dem Display: das Display groß.
-
-**Faders & Knobs View** (dunkler Knopf oben rechts): eine zweite Ansicht wie das Panel des Prophet 12 Keyboards –
-alle wichtigen Parameter mit eigenem Poti oder Fader, alle vier Oszillatoren und alle vier Delays auf einmal, die
-Hüllkurven als Fader. LFO, Envelope 3/4 und der Mod-Slot werden per Taster (bzw. SLOT-Knopf) gewählt. Das Display
-zeigt, was du zuletzt angefasst hast, mit Wert. Klick auf einen Knopf mit Auswahl (Shape, Destination, Source …)
-öffnet die Liste. **Desktop View** führt zurück; die Ansicht merkt sich das Projekt.
 
 **PHONE** (oben rechts): Handy-Fernbedienung über WLAN. Einschalten, QR-Code mit der Handy-Kamera scannen – das Handy
 zeigt große Regler für Filter, Hüllkurven und Character, Arp / Unison / Glide, Hold, Panic und die Programme. Nichts zu

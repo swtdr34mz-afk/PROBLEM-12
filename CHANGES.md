@@ -4,6 +4,12 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.5.0
+- New: PROBLEM 12 has a panel of its own. Graphite aluminium, amber section names, LEDs and display, knobs with turned aluminium tops, black anodised end cheeks. The old desktop-module view is gone; everything is on one panel.
+- New on the panel: Wave Left and Wave Right for each oscillator, each delay's filter, high-pass switch and pan, arp repeats, tap tempo, split point, bend down, Panic and Copy A > B.
+- A click on a section's name zooms that section.
+- Your sounds, projects and automation stay as they are.
+
 ## 1.4.3
 - The help button no longer covers the PHONE button in the Faders & Knobs view.
 

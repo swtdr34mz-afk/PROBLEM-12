@@ -52,9 +52,6 @@ int main(int argc, char **argv)
         if (argc > 7)
             panel->tab = std::atoi(argv[7]);
     }
-    /* P12_VIEW=1: the FADERS & KNOBS view */
-    if (panel != nullptr && std::getenv("P12_VIEW") != nullptr)
-        panel->setView(std::atoi(std::getenv("P12_VIEW")));
     std::function<void(juce::Component *)> pollAll = [&](juce::Component *c) {
         if (auto *lv = dynamic_cast<Problem12Panel::Live *>(c))
             lv->poll();
