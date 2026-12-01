@@ -1,7 +1,7 @@
 # PROBLEM 12 for the MPC
 
 The PROBLEM 12 synth as a plugin for Akai MPC standalone hardware: the same engine as the PROBLEM 12 VST3, built with
-Akai's MPC Plugin SDK. A bi-timbral hybrid polysynth in the manner of the Prophet 12: four oscillators per voice (saw,
+Akai's MPC Plugin SDK. A bi-timbral hybrid polysynth in the spirit of the Sequential Prophet 12: four oscillators per voice (saw,
 pulse, triangle, sine, twelve morphing wavetables, three noises) with FM, AM and sync, the character section, a tuned
 feedback loop, a Curtis-style low-pass and a high-pass, four envelopes, four LFOs, sixteen mod slots, four delays per
 voice, distortion, unison and the arpeggiator, STACK and SPLIT, 12 or 6 voices.
