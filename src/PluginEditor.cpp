@@ -1879,6 +1879,7 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     addAndMakeVisible(help);
     help.place(0.94f, 0.032f, 0.014f);
+    swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
