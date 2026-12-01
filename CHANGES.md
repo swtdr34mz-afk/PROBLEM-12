@@ -9,7 +9,7 @@ downloads are built into it, and the website and the Discord post follow.
 - Amber section frames, red button lights and LEDs, end cheeks of dark anodised aluminium; the amber display stays.
 - New: LIGHT (top, next to PHONE) - a lamp over the panel: scenes (studio, daylight, evening, stage, night), its place, warm or cool, soft or hard. Remembered for every instance.
 - New: GRAPHICS HQ - lit: the finest picture; off: lighter, for slower computers.
-- Gentle signs of use on the panel between the controls, and the lamp's reflection here and there.
+- Gentle signs of use on the panel between the controls; the black sheet itself stays clean.
 
 ## 1.5.0
 - New: PROBLEM 12 has a panel of its own. Graphite aluminium, amber section names, LEDs and display, knobs with turned aluminium tops, black anodised end cheeks. The old desktop-module view is gone; everything is on one panel.

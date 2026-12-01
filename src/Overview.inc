@@ -678,7 +678,7 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         if (c->isVisible())
             keep.push_back(c->getBounds().toFloat());
     rvart::wear(g, metal, px, played, keep);
-    rvart::lampReflection(g, metal, px);
+    /* (no lamp reflection streak: on the big black sheet it read as a stain) */
     /* the knobs and the buttons, rendered with their shadows on the sheet (each a little different); their lines,
      * lights and presses drawn by themselves on top */
     for (auto *c : overPage.getChildren()) {
