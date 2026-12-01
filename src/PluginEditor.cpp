@@ -1453,7 +1453,7 @@ static void syxToFolder(const juce::MemoryBlock &mb, const juce::String &fileNam
         severalBanks |= b != banks.front();
     auto base = juce::File::createLegalFileName(juce::File(fileName).getFileNameWithoutExtension()).trim();
     if (base.isEmpty())
-        base = "Prophet 12";
+        base = "PROBLEM 12 import";
     int digits = found.size() > 99 ? 3 : 2, n = 0;
     juce::String lastDir;
     for (size_t i = 0; i < found.size(); i++) {
