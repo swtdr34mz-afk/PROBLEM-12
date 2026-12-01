@@ -557,6 +557,171 @@ void drawButton(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down,
     }
 }
 
+static void drawCheekScrew(juce::Graphics &g, juce::Point<float> c, float rr)
+{
+    using namespace juce;
+    Random rnd((int64)(c.x * 13.0f + c.y * 7.0f));
+    g.setColour(Colours::black.withAlpha(0.6f));
+    g.fillEllipse(Rectangle<float>(rr * 2.3f, rr * 2.3f).withCentre(c.translated(0.4f, 0.7f)));
+    ColourGradient hg(Colour(0xffd6d3cb), c.x - rr * 0.5f, c.y - rr * 0.6f, Colour(0xff3c3b38), c.x + rr, c.y + rr, true);
+    hg.addColour(0.35, Colour(0xff95928a));
+    g.setGradientFill(hg);
+    g.fillEllipse(Rectangle<float>(rr * 2.0f, rr * 2.0f).withCentre(c));
+    float a = 0.4f + rnd.nextFloat();
+    Path p;
+    p.addRoundedRectangle(-rr * 0.75f, -rr * 0.13f, rr * 1.5f, rr * 0.26f, rr * 0.05f);
+    g.setColour(Colour(0xff121212));
+    g.fillPath(p, AffineTransform::rotation(a).translated(c));
+    g.setColour(Colours::white.withAlpha(0.22f));
+    g.strokePath(p, PathStrokeType(rr * 0.05f), AffineTransform::rotation(a).translated(c.translated(rr * 0.04f, rr * 0.06f)));
+}
+
+/* over a rendered dark cap: lit, red glowing through its fine grid (brightest in the middle), the glow
+ * spilling on the panel round it; pressed a hair darker; under the mouse a faint sheen */
+void drawButtonLight(juce::Graphics &g, juce::Rectangle<float> r, bool on, bool down, bool over)
+{
+    using namespace juce;
+    auto face = r.reduced(1.6f).translated(0.0f, down ? 0.5f : 0.0f);
+    if (on) {
+        g.setGradientFill(ColourGradient(Colour(0xffff2a10).withAlpha(0.32f), r.getCentreX(), r.getCentreY(), Colours::transparentBlack,
+                                         r.getRight() + r.getWidth() * 0.4f, r.getCentreY(), true));
+        g.fillEllipse(r.expanded(r.getWidth() * 0.45f, r.getHeight() * 0.9f));
+        ColourGradient lit(Colour(0xffffa070), face.getCentreX(), face.getCentreY() - face.getHeight() * 0.1f, Colour(0xffc81808),
+                           face.getRight(), face.getBottom(), true);
+        lit.addColour(0.45, Colour(0xffff4a1c));
+        g.setGradientFill(lit);
+        g.fillRoundedRectangle(face, 1.8f);
+        g.setColour(Colour(0x40a00a00));
+        for (float x = face.getX() + 2.0f; x < face.getRight() - 1.0f; x += 2.6f)
+            g.drawVerticalLine((int)x, face.getY() + 1.5f, face.getBottom() - 1.5f);
+        for (float y = face.getY() + 2.0f; y < face.getBottom() - 1.0f; y += 2.6f)
+            g.drawHorizontalLine((int)y, face.getX() + 1.5f, face.getRight() - 1.5f);
+        g.setColour(Colours::white.withAlpha(0.28f));
+        g.drawLine(face.getX() + 2.0f, face.getY() + 0.7f, face.getRight() - 2.0f, face.getY() + 0.7f, 1.0f);
+    }
+    if (!on) {                           /* (unlit: the cap's moulded grid, its ridges catching the light) */
+        auto gr = face.reduced(1.4f);
+        for (float x = gr.getX() + 1.0f; x < gr.getRight() - 0.5f; x += 2.2f) {
+            g.setColour(Colour(0x40000000));
+            g.fillRect(x, gr.getY(), 0.9f, gr.getHeight());
+            g.setColour(Colour(0x12ffffff));
+            g.fillRect(x - 0.7f, gr.getY(), 0.6f, gr.getHeight());
+        }
+        for (float y = gr.getY() + 1.0f; y < gr.getBottom() - 0.5f; y += 2.2f) {
+            g.setColour(Colour(0x40000000));
+            g.fillRect(gr.getX(), y, gr.getWidth(), 0.9f);
+            g.setColour(Colour(0x10ffffff));
+            g.fillRect(gr.getX(), y - 0.7f, gr.getWidth(), 0.6f);
+        }
+    }
+    if (down) {
+        g.setColour(Colours::black.withAlpha(0.22f));
+        g.fillRoundedRectangle(face, 1.8f);
+    } else if (over) {
+        g.setColour(Colours::white.withAlpha(0.04f));
+        g.fillRoundedRectangle(face, 1.8f);
+    }
+}
+
+/* An end cheek of bead-blasted, dark anodised aluminium (PROBLEM 12's own): a fine vertical brushing, the lamp's
+ * soft sheen down it, a polished chamfer on the edge towards the panel and on the outer edge, two countersunk screws, a
+ * few hairline marks. right: which side (the chamfers mirrored) */
+void drawMetalCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int seed)
+{
+    using namespace juce;
+    Random rnd(seed * 811 + 5);
+    ColourGradient base(Colour(0xff4a4b4f), r.getX(), r.getY(), Colour(0xff26272a), r.getX(), r.getBottom(), false);
+    base.addColour(0.35, Colour(0xff3d3e42));
+    g.setGradientFill(base);
+    g.fillRect(r);
+    /* the brushing: fine vertical streaks, lighter and darker */
+    for (int i = 0; i < (int)(r.getWidth() * 3.0f); i++) {
+        float x = r.getX() + rnd.nextFloat() * r.getWidth();
+        float y0 = r.getY() + rnd.nextFloat() * r.getHeight() * 0.6f, len = r.getHeight() * (0.2f + 0.8f * rnd.nextFloat());
+        bool lite = rnd.nextBool();
+        g.setColour((lite ? Colours::white : Colours::black).withAlpha(lite ? 0.025f + 0.04f * rnd.nextFloat() : 0.06f + 0.08f * rnd.nextFloat()));
+        g.fillRect(x, y0, 0.6f + 0.6f * rnd.nextFloat(), len);
+    }
+    /* the lamp's sheen: a broad soft band across the upper part, brighter on the left cheek (the lamp is up-left) */
+    ColourGradient sheen(Colours::white.withAlpha(0.0f), r.getX(), r.getY() + r.getHeight() * 0.05f, Colours::white.withAlpha(0.0f), r.getX(),
+                         r.getY() + r.getHeight() * 0.55f, false);
+    sheen.addColour(0.35, Colours::white.withAlpha(right ? 0.05f : 0.11f));
+    g.setGradientFill(sheen);
+    g.fillRect(r);
+    /* the chamfers: a bright polished edge where it meets the panel and on the outside, a dark seam beyond */
+    float inner = right ? r.getX() : r.getRight(), outer = right ? r.getRight() : r.getX(), dir = right ? 1.0f : -1.0f;
+    for (int i = 0; i < 3; i++) {
+        float a = 0.38f - 0.11f * (float)i;
+        g.setColour(Colour(0xffe8e6e0).withAlpha(a * (right ? 0.7f : 1.0f)));
+        g.fillRect(Rectangle<float>(inner + dir * (1.0f + (float)i) - (right ? 0.0f : 1.0f), r.getY(), 1.0f, r.getHeight()));
+        g.setColour(Colour(0xffe8e6e0).withAlpha(a * 0.5f));
+        g.fillRect(Rectangle<float>(outer - dir * (2.0f + (float)i) - (right ? 1.0f : 0.0f), r.getY(), 1.0f, r.getHeight()));
+    }
+    g.setColour(Colours::black.withAlpha(0.7f));
+    g.fillRect(Rectangle<float>(right ? r.getX() : r.getRight() - 1.0f, r.getY(), 1.0f, r.getHeight()));
+    g.fillRect(Rectangle<float>(right ? r.getRight() - 1.0f : r.getX(), r.getY(), 1.0f, r.getHeight()));
+    /* the top and bottom ends a hair darker (the edges rounded off) */
+    g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.35f), 0, r.getY(), Colours::transparentBlack, 0, r.getY() + 10.0f, false));
+    g.fillRect(r.withHeight(10.0f));
+    g.setGradientFill(ColourGradient(Colours::transparentBlack, 0, r.getBottom() - 12.0f, Colours::black.withAlpha(0.45f), 0, r.getBottom(), false));
+    g.fillRect(r.withTop(r.getBottom() - 12.0f));
+    /* a few hairline marks of use */
+    for (int i = 0; i < 4; i++) {
+        float x = r.getX() + 6.0f + rnd.nextFloat() * (r.getWidth() - 12.0f), y = r.getY() + 30.0f + rnd.nextFloat() * (r.getHeight() - 60.0f);
+        float ang = -0.4f + rnd.nextFloat() * 0.8f, len = 4.0f + rnd.nextFloat() * 12.0f;
+        g.setColour(Colours::white.withAlpha(0.10f + 0.08f * rnd.nextFloat()));
+        g.drawLine(x, y, x + std::sin(ang) * len, y + std::cos(ang) * len, 0.6f);
+    }
+    /* two countersunk screws */
+    for (float fy : {0.12f, 0.88f})
+        drawCheekScrew(g, {r.getCentreX(), r.getY() + r.getHeight() * fy}, 5.0f);
+}
+
+/* a section's frame (the desktop look, as REEVES and TREEGONE): a rounded amber line, the name set in its top edge in
+ * the legends' cream */
+void drawSectionFrame(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &title)
+{
+    using namespace juce;
+    r = r.reduced(0.5f);
+    auto f = font(Face::title, 12.5f).withExtraKerningFactor(0.14f);
+    float tw = textWidth(f, title), cx = r.getCentreX(), gl = cx - tw * 0.5f - 8.0f, gr = cx + tw * 0.5f + 8.0f, rad = 6.0f;
+    Path p;
+    p.startNewSubPath(gr, r.getY());
+    p.lineTo(r.getRight() - rad, r.getY());
+    p.quadraticTo(r.getRight(), r.getY(), r.getRight(), r.getY() + rad);
+    p.lineTo(r.getRight(), r.getBottom() - rad);
+    p.quadraticTo(r.getRight(), r.getBottom(), r.getRight() - rad, r.getBottom());
+    p.lineTo(r.getX() + rad, r.getBottom());
+    p.quadraticTo(r.getX(), r.getBottom(), r.getX(), r.getBottom() - rad);
+    p.lineTo(r.getX(), r.getY() + rad);
+    p.quadraticTo(r.getX(), r.getY(), r.getX() + rad, r.getY());
+    p.lineTo(gl, r.getY());
+    g.setColour(col::accent);
+    g.strokePath(p, PathStrokeType(1.5f));
+    g.setColour(col::legend);
+    g.setFont(f);
+    g.drawText(title, Rectangle<float>(gl, r.getY() - 10.0f, gr - gl, 20.0f), Justification::centred, false);
+}
+
+/* a small red LED (the desktop look) */
+void drawLedRed(juce::Graphics &g, juce::Point<float> c, float s, float level)
+{
+    using namespace juce;
+    level = jlimit(0.0f, 1.0f, level);
+    auto body = Rectangle<float>(s * 1.25f, s).withCentre(c);
+    if (level > 0.02f) {
+        g.setGradientFill(ColourGradient(Colour(0xffff2a10).withAlpha(0.5f * level), c.x, c.y, Colours::transparentBlack, c.x + s * 2.4f, c.y, true));
+        g.fillEllipse(Rectangle<float>(s * 4.8f, s * 4.0f).withCentre(c));
+    }
+    g.setColour(Colours::black.withAlpha(0.85f));
+    g.fillRect(body.expanded(1.0f));
+    g.setGradientFill(ColourGradient(Colour(0xff3a0c08).interpolatedWith(Colour(0xffffb090), level), c.x + s * 0.15f, c.y - s * 0.1f,
+                                     Colour(0xff1e0604).interpolatedWith(Colour(0xffe8200c), level), body.getRight(), body.getBottom(), true));
+    g.fillRect(body);
+    g.setColour(Colours::white.withAlpha(0.18f + 0.2f * level));
+    g.fillRect(body.getX() + body.getWidth() * 0.55f, body.getY() + 0.5f, body.getWidth() * 0.3f, 0.8f);
+}
+
 void drawLed(juce::Graphics &g, juce::Point<float> c, float s, float level)
 {
     using namespace juce;

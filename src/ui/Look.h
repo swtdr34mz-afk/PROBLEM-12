@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
-/* PROBLEM 12's own look, as it sits on a studio desk under one lamp: a graphite aluminium sheet, bead-blasted and
+/* The desktop panel (1.6.0, as REEVES and TREEGONE): a deep black sheet, amber section frames, knobs and buttons
+ * rendered with Render.h, red lights, anodised aluminium cheeks, LIGHT and GRAPHICS HQ. The parts below (the MPC
+ * skin's) are the earlier graphite look:
+ * PROBLEM 12's own look, as it sits on a studio desk under one lamp: a graphite aluminium sheet, bead-blasted and
  * anodised (a fine grain with a faint brushing across it), cream legends, the section names engraved in amber between
  * hairlines, black anodised end cheeks with screws, dark rubber caps on the buttons that glow amber when lit, knobs
  * with a black ribbed skirt and a turned aluminium top (each one a little different: worn, dusty, turned its own
@@ -20,7 +23,7 @@ namespace col
 /* graphite and amber: a bead-blasted graphite aluminium sheet, cream legends, amber for what speaks (the section
  * names, the LEDs, the lit buttons, the display) */
 const juce::Colour panel{0xff303236}, amber{0xffffa733}, amberPrint{0xffe39a3b}, legend{0xffe9e2d2}, dim{0xffa8a196},
-    amberLed{0xffffa020}, oledBg{0xff0b0603}, oled{0xffffb648}, oledDim{0xff8c5a20}, cap{0xffc3c4c6};
+    amberLed{0xffffa020}, accent{0xffd49a3c}, oledBg{0xff0b0603}, oled{0xffffb648}, oledDim{0xff8c5a20}, cap{0xffc3c4c6};
 /* (the old names, for the MPC skin's code) */
 const juce::Colour red = amber, redPrint = amberPrint, redLed = amberLed;
 }
@@ -55,6 +58,14 @@ float knobTopRadius(juce::Rectangle<float> r, bool soft);
 /* a fader's cap at cap (its foot on the panel), height: how far it stands up */
 void drawFaderCapRendered(juce::Graphics &, juce::Rectangle<float> cap, int seed, float height);
 /* a rubber-capped button: light grey, glowing red-orange when lit (dark: the black DISPLAY PROGRAM cap) */
+/* the desktop look (as REEVES and TREEGONE): over a rendered dark cap, lit red, pressed, under the mouse */
+void drawButtonLight(juce::Graphics &, juce::Rectangle<float> r, bool on, bool down, bool over);
+/* an end cheek of dark anodised, brushed aluminium (right: the right one) */
+void drawMetalCheek(juce::Graphics &, juce::Rectangle<float> r, bool right, int seed);
+/* a section's rounded amber frame, its name in the top edge */
+void drawSectionFrame(juce::Graphics &, juce::Rectangle<float> r, const juce::String &title);
+/* a small red LED */
+void drawLedRed(juce::Graphics &, juce::Point<float> c, float s, float level);
 void drawButton(juce::Graphics &, juce::Rectangle<float> r, bool on, bool down, bool over, int seed, bool dark = false);
 /* a small red LED */
 void drawLed(juce::Graphics &, juce::Point<float> c, float size, float level);

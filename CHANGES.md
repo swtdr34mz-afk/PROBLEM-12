@@ -4,6 +4,13 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.6.0
+- The look in line with REEVES, TREEGONE and PROBLEM 6: knobs and buttons rendered with real light and shadow, each one a little different, on a deep black panel.
+- Amber section frames, red button lights and LEDs, end cheeks of dark anodised aluminium; the amber display stays.
+- New: LIGHT (top, next to PHONE) - a lamp over the panel: scenes (studio, daylight, evening, stage, night), its place, warm or cool, soft or hard. Remembered for every instance.
+- New: GRAPHICS HQ - lit: the finest picture; off: lighter, for slower computers.
+- Gentle signs of use on the panel between the controls, and the lamp's reflection here and there.
+
 ## 1.5.0
 - New: PROBLEM 12 has a panel of its own. Graphite aluminium, amber section names, LEDs and display, knobs with turned aluminium tops, black anodised end cheeks. The old desktop-module view is gone; everything is on one panel.
 - New on the panel: Wave Left and Wave Right for each oscillator, each delay's filter, high-pass switch and pan, arp repeats, tap tempo, split point, bend down, Panic and Copy A > B.

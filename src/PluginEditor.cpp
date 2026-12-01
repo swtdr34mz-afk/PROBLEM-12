@@ -4,6 +4,7 @@
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
+#include "ui/Render.h"
 #include "Waves.h"
 #include "Syx.h"
 #include <complex>
@@ -59,19 +60,19 @@ public:
 
     void paint(juce::Graphics &g) override
     {
-        float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
-        auto r = getLocalBounds().toFloat();
-        if (body.isNull() || sc != bodyScale) {
-            bodyScale = sc;
-            body = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil(r.getWidth() * sc)), juce::jmax(1, (int)std::ceil(r.getHeight() * sc)), true);
-            juce::Graphics bg(body);
-            bg.addTransform(juce::AffineTransform::scale(sc));
-            drawKnobBody(bg, r, seed, endless);
-        }
-        g.drawImage(body, r, juce::RectanglePlacement::stretchToFit);
+        /* its body is rendered with the panel (its shadow falls past its bounds): here only its line */
         float pos = endless ? turned * 0.035f : shownPos;
-        drawKnobPointer(g, endless ? r.reduced(r.getWidth() * 0.0f) : r, endless ? pos - std::floor(pos) : pos, endless);
+        pos = endless ? pos - std::floor(pos) : juce::jlimit(0.0f, 1.0f, pos);
+        rvart::knobPointer(g, capOf(getLocalBounds().toFloat()), pos, endless ? 1.0f : 2.45f / juce::MathConstants<float>::pi, rvart::BLACK,
+                           1 + getX() * 7 + getY() * 131);
     }
+    /* the knob itself (its bounds the knob, its scale printed 6 px further out, as REEVES' proportions) */
+    static juce::Rectangle<float> capOf(juce::Rectangle<float> r)
+    {
+        float d = (juce::jmin(r.getWidth(), r.getHeight()) + 12.0f) * 0.76f;
+        return r.withSizeKeepingCentre(d, d);
+    }
+    int bodySeed() const { return seed; }
     void poll() override
     {
         if (endless)
@@ -213,8 +214,7 @@ private:
     std::function<void(int)> onTurn;
     int seed;
     bool endless = false, menuClick = false, moved = false;
-    float shownPos = -1.0f, startY = 0.0f, acc = 0.0f, turned = 0.0f, bodyScale = 0.0f;
-    juce::Image body;
+    float shownPos = -1.0f, startY = 0.0f, acc = 0.0f, turned = 0.0f;
     int startV = 0;
 public:
     /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it */
@@ -232,24 +232,12 @@ public:
     }
     void paint(juce::Graphics &g) override
     {
-        float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
-        int k = (lit ? 1 : 0) | (down ? 2 : 0) | (isMouseOver() ? 4 : 0);
-        auto r = getLocalBounds().toFloat();
-        auto face = r.reduced(r.getWidth() * 0.5f / 2.1f * 1.1f, r.getHeight() * 0.5f / 3.4f * 2.4f);
-        face = juce::Rectangle<float>(faceW, faceH).withCentre(r.getCentre());
-        if (sc != cacheScale) {
-            for (auto &c : cache)
-                c = juce::Image();
-            cacheScale = sc;
-        }
-        if (cache[k].isNull()) {
-            cache[k] = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil(r.getWidth() * sc)), juce::jmax(1, (int)std::ceil(r.getHeight() * sc)), true);
-            juce::Graphics cg(cache[k]);
-            cg.addTransform(juce::AffineTransform::scale(sc));
-            drawButton(cg, face, lit, down, isMouseOver(), seed, dark);
-        }
-        g.drawImage(cache[k], r, juce::RectanglePlacement::stretchToFit);
+        /* its body is rendered with the panel; here only what changes: lit red, pressed, under the mouse */
+        drawButtonLight(g, cap(), lit, down, isMouseOver());
     }
+    juce::Rectangle<float> cap() const { return juce::Rectangle<float>(faceW, faceH).withCentre(getLocalBounds().toFloat().getCentre()); }
+    bool isLit() const { return lit; }
+    int bodySeed() const { return seed; }
     void poll() override
     {
         bool l = isOn ? isOn() : false;
@@ -282,11 +270,10 @@ private:
     std::function<bool()> isOn;
     int seed;
     bool dark, lit = false, down = false;
-    juce::Image cache[8];
-    float cacheScale = 0.0f;
 public:
-    /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it */
-    swtd::Found tip() { swtd::Found f; f.param = param ? param() : nullptr; return f; }
+    /* the tooltip's parameter (SwtdHelp.h): as the host's right-click menu has it, or its name */
+    swtd::Found tip() { swtd::Found f; f.param = param ? param() : nullptr; f.label = label; return f; }
+    juce::String label;
 };
 
 /* ----------------------------------------------------------------------------- LEDs --- */
@@ -301,7 +288,13 @@ public:
     void paint(juce::Graphics &g) override
     {
         for (size_t i = 0; i < at.size(); i++)
-            drawLed(g, at[i] - getPosition().toFloat(), 7.0f, shown[i]);
+            drawLedRed(g, at[i] - getPosition().toFloat(), 7.0f, shown[i]);
+    }
+    /* each LED's place on the panel and how lit it is (for its glow in a dim room) */
+    void each(const std::function<void(juce::Point<float>, float)> &f) const
+    {
+        for (size_t i = 0; i < at.size(); i++)
+            f(at[i], juce::jmax(0.0f, shown[i]));
     }
     void poll() override
     {
@@ -980,6 +973,136 @@ private:
 };
 
 /* ============================================================================== the panel === */
+/* ------------------------------------------------------------------------- LIGHT's window --- */
+/* the lamp's place (drag it over the small panel; a double-click: the scene's own place), SCENE (STUDIO, DAYLIGHT,
+ * EVENING, STAGE, NIGHT), WARM / COOL and SOFT / HARD */
+class LightPad : public juce::Component
+{
+public:
+    explicit LightPad(Panel &p) : panel(p)
+    {
+        setSize(300, 196);
+        scene.setButtonText("SCENE");
+        scene.onClick = [this] {
+            panel.applyLight(rvart::scene((rvart::light().scene + 1) % rvart::NSCENES), true);
+            sync();
+        };
+        addAndMakeVisible(scene);
+        for (auto *sl : {&warm, &hard}) {
+            sl->setSliderStyle(juce::Slider::LinearHorizontal);
+            sl->setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+            sl->setRange(0.0, 1.0);
+            addAndMakeVisible(*sl);
+        }
+        warm.onValueChange = [this] {
+            if (syncing) return;
+            auto l = rvart::light();
+            l.warm = 1.0f - 2.0f * (float)warm.getValue();
+            l.custom = true;
+            panel.applyLight(l, false);
+            repaint();
+        };
+        hard.onDragEnd = [this] {
+            auto l = rvart::light();
+            l.hard = (float)hard.getValue();
+            l.custom = true;
+            panel.applyLight(l, true);
+            repaint();
+        };
+        sync();
+    }
+    void resized() override
+    {
+        scene.setBounds(176, 22, 112, 28);
+        warm.setBounds(176, 86, 112, 22);
+        hard.setBounds(176, 140, 112, 22);
+    }
+    void paint(juce::Graphics &g) override
+    {
+        using namespace juce;
+        g.fillAll(Colour(0xff111214));
+        g.setColour(p12ui::col::legend);
+        g.setFont(p12ui::font(p12ui::Face::title, 13.0f));
+        g.drawText("LAMP", pad().withHeight(16.0f).translated(0.0f, -18.0f), Justification::centred, false);
+        g.drawText(juce::String(rvart::sceneName(rvart::light().scene)) + (rvart::light().custom ? " *" : ""),
+                   Rectangle<float>(176.0f, 54.0f, 112.0f, 16.0f), Justification::centred, false);
+        g.drawText("WARM / COOL", Rectangle<float>(176.0f, 70.0f, 112.0f, 16.0f), Justification::centred, false);
+        g.drawText("SOFT / HARD", Rectangle<float>(176.0f, 124.0f, 112.0f, 16.0f), Justification::centred, false);
+        auto r = pad();
+        g.setGradientFill(ColourGradient(Colour(0xff15171b), r.getX(), r.getY(), Colour(0xff23262c), r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle(r, 6.0f);
+        g.setColour(Colours::black);
+        g.drawRoundedRectangle(r, 6.0f, 1.0f);
+        const auto c = r.getCentre();
+        const float R = r.getWidth() * 0.42f;
+        g.setColour(Colour(0x30dbe9f2));
+        g.drawEllipse(c.x - R, c.y - R, 2 * R, 2 * R, 0.8f);
+        auto mini = Rectangle<float>(R * 1.3f, R * 1.3f * (float)Panel::H / (float)Panel::W).withCentre(c);
+        const auto &L = rvart::light();
+        float u = dragging ? at.x : L.u, v = dragging ? at.y : L.v;
+        float m = jmin(1.0f, std::hypot(u, v));
+        g.setColour(Colour(0x90000000));
+        g.fillRoundedRectangle(mini.translated(-u * (2.0f + 5.0f * m), -v * (2.0f + 5.0f * m)).expanded(0.5f), 1.5f);
+        g.setColour(Colour(0xff26262a));
+        g.fillRoundedRectangle(mini, 1.5f);
+        g.setColour(Colour(0xff4a4c52));
+        g.fillRect(mini.withWidth(3.0f));
+        g.fillRect(mini.withLeft(mini.getRight() - 3.0f));
+        auto lp = c + Point<float>(u, v) * R;
+        Colour lc = L.warm >= 0 ? Colours::white.interpolatedWith(Colour(0xffffb060), L.warm) : Colours::white.interpolatedWith(Colour(0xff8cc4ff), -L.warm);
+        g.setGradientFill(ColourGradient(lc.withAlpha(0.55f), lp.x, lp.y, lc.withAlpha(0.0f), lp.x + 12.0f + 6.0f * (1.0f - L.hard), lp.y, true));
+        g.fillEllipse(lp.x - 18, lp.y - 18, 36, 36);
+        g.setColour(lc);
+        g.fillEllipse(lp.x - 3.5f, lp.y - 3.5f, 7.0f, 7.0f);
+    }
+    void mouseDown(const juce::MouseEvent &e) override { move(e.position); }
+    void mouseDrag(const juce::MouseEvent &e) override { move(e.position); }
+    void mouseUp(const juce::MouseEvent &) override
+    {
+        if (!dragging) return;
+        dragging = false;
+        auto l = rvart::light();
+        l.u = at.x;
+        l.v = at.y;
+        l.custom = true;
+        panel.applyLight(l, true);
+        repaint();
+    }
+    void mouseDoubleClick(const juce::MouseEvent &) override
+    {
+        dragging = false;
+        panel.applyLight(rvart::scene(rvart::light().scene), true);
+        sync();
+    }
+
+private:
+    juce::Rectangle<float> pad() const { return {12.0f, 28.0f, 150.0f, 150.0f}; }
+    void move(juce::Point<float> p)
+    {
+        if (!pad().contains(p) && !dragging) return;
+        auto r = pad();
+        auto q = (p - r.getCentre()) / (r.getWidth() * 0.42f);
+        float m = std::hypot(q.x, q.y);
+        if (m > 1.0f) q = q / m;
+        at = q;
+        dragging = true;
+        repaint();
+    }
+    void sync()
+    {
+        syncing = true;
+        warm.setValue(0.5 - 0.5 * rvart::light().warm, juce::dontSendNotification);
+        hard.setValue(rvart::light().hard, juce::dontSendNotification);
+        syncing = false;
+        repaint();
+    }
+    Panel &panel;
+    juce::TextButton scene;
+    juce::Slider warm, hard;
+    juce::Point<float> at;
+    bool dragging = false, syncing = false;
+};
+
 template <class T, class... A> T *Panel::add(A &&...a)
 {
     auto c = std::make_unique<T>(std::forward<A>(a)...);
@@ -993,12 +1116,45 @@ template <class T, class... A> T *Panel::add(A &&...a)
 
 Panel::Problem12Panel(Problem12Processor &p) : proc(p)
 {
+    /* the graphics and the light as they were left (any instance) */
+    rvart::setHQ(winsize::setting("PROBLEM 12", "hq", 1.0) > 0.5);
+    {
+        auto l = rvart::scene((int)winsize::setting("PROBLEM 12", "lightScene", 0.0));
+        l.u = (float)winsize::setting("PROBLEM 12", "lampU", l.u);
+        l.v = (float)winsize::setting("PROBLEM 12", "lampV", l.v);
+        l.warm = (float)winsize::setting("PROBLEM 12", "lightWarm", l.warm);
+        l.hard = (float)winsize::setting("PROBLEM 12", "lightHard", l.hard);
+        l.custom = winsize::setting("PROBLEM 12", "lightCustom", 0.0) > 0.5;
+        rvart::setLight(l);
+        rvart::releaseRendered();
+    }
     setLookAndFeel(&look);
     setSize(W, H);
     addAndMakeVisible(overPage);
     overPage.setBounds(0, 0, W, H);
     target = &overPage;
     buildOverview();
+    /* LIGHT (the lamp, the scene) and GRAPHICS (lit: HQ, finest; dark: SQ, lighter for slower computers), in the top
+     * strip left of PHONE */
+    {
+        auto *lb = add<Btn>([this] { openLight(); }, [] { return false; }, 9001);
+        lb->faceW = 30.0f;
+        lb->faceH = 15.0f;
+        lb->setBounds(juce::Rectangle<float>(66.0f, 26.0f).withCentre({1430.0f, 17.0f}).toNearestInt());
+        lb->label = "LIGHT";
+        lightButton = lb;
+        auto *gb = add<Btn>([this] {
+            bool hq = !rvart::isHQ();
+            rvart::setHQ(hq);
+            winsize::remember("PROBLEM 12", {{"hq", hq ? 1.0 : 0.0}});
+            rvart::releaseRendered();
+            redrawPanel();
+        }, [] { return rvart::isHQ(); }, 9002);
+        gb->faceW = 30.0f;
+        gb->faceH = 15.0f;
+        gb->setBounds(juce::Rectangle<float>(66.0f, 26.0f).withCentre({1510.0f, 17.0f}).toNearestInt());
+        gb->label = "GRAPHICS HQ";
+    }
     target = nullptr;
     phone = proc.remote.makeButton(juce::Colour(0xffd9d9d9), juce::Colour(0xff1c1c1e));
     addAndMakeVisible(*phone);
@@ -1618,6 +1774,78 @@ void Panel::paint(juce::Graphics &g)
     }
     g.drawImage(background, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
     sharp.draw(g, sc, backgroundScale, [this](juce::Graphics &zg, float d) { paintBackground(zg, d); });
+}
+
+void Panel::applyLight(const rvart::Light &l, bool render)
+{
+    rvart::setLight(l);
+    if (render) {
+        rvart::releaseRendered();
+        background = juce::Image();
+    }
+    winsize::remember("PROBLEM 12", {{"lightScene", (double)l.scene}, {"lampU", (double)l.u}, {"lampV", (double)l.v}, {"lightWarm", (double)l.warm},
+                                 {"lightHard", (double)l.hard}, {"lightCustom", l.custom ? 1.0 : 0.0}});
+    repaint();
+}
+
+void Panel::openLight()
+{
+    auto pad = std::make_unique<LightPad>(*this);
+    auto where = lightButton != nullptr ? lightButton->getScreenBounds() : getScreenBounds().withSize(20, 20);
+    juce::CallOutBox::launchAsynchronously(std::move(pad), where, nullptr);
+}
+
+/* over everything: the light's colour (a pool round the lamp), the room's dark, the corners, and in a dim room the
+ * LEDs', the lit buttons' and the display's glow on the black */
+void Panel::paintOverChildren(juce::Graphics &g)
+{
+    using juce::Colour;
+    const auto &L = rvart::light();
+    const auto r = juce::Rectangle<float>(0, 0, (float)W, (float)H);
+    const float m = juce::jmin(1.0f, std::hypot(L.u, L.v));
+    const juce::Point<float> pool(r.getCentreX() + L.u * (float)W * 0.42f, r.getCentreY() + L.v * (float)H * 0.55f);
+    if (std::abs(L.warm) > 0.01f) {
+        Colour tc = L.warm > 0 ? Colour(0xffff9440) : Colour(0xff4f98ff);
+        float a = std::abs(L.warm);
+        g.setGradientFill(juce::ColourGradient(tc.withAlpha(0.10f * a), pool.x, pool.y, tc.withAlpha(0.03f * a), pool.x + (float)W * 0.9f, pool.y, true));
+        g.fillRect(r);
+    }
+    if (L.room < 0.999f) {
+        float d = 1.0f - L.room;
+        g.setGradientFill(juce::ColourGradient(Colour(0xff050404).withAlpha(juce::jmin(0.5f, d * 0.45f)), pool.x, pool.y,
+                                               Colour(0xff050404).withAlpha(juce::jmin(0.9f, d * 1.18f)), pool.x + (float)W * (0.55f + 0.3f * (1.0f - m)), pool.y, true));
+        g.fillRect(r);
+    }
+    if (L.vignette > 0.001f) {
+        juce::ColourGradient vg(Colour(0x00000000), r.getCentreX(), r.getCentreY(), Colour(0xff000000).withAlpha(L.vignette * 0.55f),
+                                r.getCentreX() + (float)W * 0.62f, r.getCentreY(), true);
+        vg.addColour(0.55, Colour(0x00000000));
+        g.setGradientFill(vg);
+        g.fillRect(r);
+    }
+    const float dark = 1.0f - L.room;
+    if (dark > 0.05f) {
+        auto glow = [&](juce::Point<float> p, float lvl, float size) {
+            if (lvl < 0.05f) return;
+            float rad = size + 16.0f * dark;
+            g.setGradientFill(juce::ColourGradient(Colour(0xffff3a1e).withAlpha(juce::jmin(1.0f, 0.5f * lvl * dark)), p.x, p.y, Colour(0x00ff3a1e), p.x + rad, p.y, true));
+            g.fillEllipse(p.x - rad, p.y - rad, 2 * rad, 2 * rad);
+        };
+        for (auto *c : overPage.getChildren()) {
+            if (auto *l = dynamic_cast<Leds *>(c))
+                l->each([&](juce::Point<float> p, float v) { glow(p, v, 7.0f); });
+            else if (auto *b = dynamic_cast<Btn *>(c)) {
+                if (b->isLit())
+                    glow(b->getBounds().toFloat().getCentre(), 1.0f, 16.0f);
+            }
+        }
+        if (display != nullptr) {                /* (the display's amber glow) */
+            auto db = display->getBounds().toFloat();
+            g.setGradientFill(juce::ColourGradient(Colour(0xffffa733).withAlpha(0.12f * dark), db.getCentreX(), db.getCentreY(), Colour(0x00ffa733),
+                                                   db.getCentreX() + db.getWidth() * 0.75f, db.getCentreY(), true));
+            g.fillRect(db.expanded(90.0f));
+        }
+    }
 }
 
 void Panel::timerCallback()
