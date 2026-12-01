@@ -251,7 +251,10 @@ void Panel::buildOverview()
     int seed = 501;
     auto print = [this](Print::Kind k, Rectangle<float> r, const String &t = {}, float size = 11.0f) { ovPrint.push_back({k, r, t, size}); };
     auto legend = [&](float cx, float y, const String &t, float size = 11.0f) { print(Print::LEGEND, {cx - 42.0f, y, 84.0f, 14.0f}, t, size); };
-    auto bar = [&](float x0, float x1, float y, const String &t) { print(Print::BAR, {x0, y, x1 - x0, 16.0f}, t, 11.5f); };
+    /* a section's name bar (its frame drawn from it down to bottom: the row's end by default) */
+    auto bar = [&](float x0, float x1, float y, const String &t, float bottom = 0.0f) {
+        print(Print::BAR, {x0, y, x1 - x0, 16.0f}, t, bottom > 0.0f ? bottom : 11.5f);
+    };
     auto header = [&](float cx, float y, const String &t) { print(Print::HEADER, {cx - 30.0f, y, 60.0f, 14.0f}, t, 10.5f); };
     auto bipolar = [](int p) { return LAYER[p].kind == K_SIGNED || LAYER[p].kind == K_SHMOD; };
     auto isList = [](int p) { return LAYER[p].kind == K_CHOICE; };
@@ -466,97 +469,99 @@ void Panel::buildOverview()
             fader(1580.0f + 46.0f * (float)i, 148.0f, 154.0f, env(stg[i]), nm[i]);
     }
 
-    /* ===== the lower row ===== */
+    /* ===== the lower row =====
+     * laid out on one grid: the oscillators' and the delays' four rows share their heights (412 ... 604, 64 apart), a
+     * hairline under both at 640, under it the oscillators' common knobs and, under the delays, the maker's tag; the
+     * sections between them centred in their frames, CHARACTER and FEEDBACK one column */
+    const float ROW0 = 412.0f, ROWP = 64.0f, HEAD = 372.0f, HAIR = 640.0f;
+
     /* OSCILLATORS: all four, a row each */
-    bar(56, 646, LOWBAR, "OSCILLATORS");
+    bar(56, 684, LOWBAR, "OSCILLATORS");
     {
-        const float X[12] = {102, 148, 194, 240, 286, 332, 378, 424, 470, 516, 566, 612};
+        const float X[12] = {114, 163, 212, 261, 310, 359, 408, 457, 506, 555, 600, 646};
         const char *H[12] = {"Shape", "Wave L", "Wave R", "Pitch", "Fine", "Shape Mod", "Level", "FM", "AM", "Glide", "Sync", "Key"};
         const int PRM[10] = {O_SHAPE, O_WAVEL, O_WAVER, O_PITCH, O_FINE, O_SHMOD, O_LEVEL, O_FM, O_AM, O_GLIDE};
         for (int c = 0; c < 12; c++)
-            header(X[c], 364.0f, H[c]);
+            header(X[c], HEAD, H[c]);
         for (int o = 0; o < 4; o++) {
-            float y = 404.0f + 58.0f * (float)o;
-            print(Print::LEGEND, {60.0f, y - 8.0f, 16.0f, 16.0f}, String(o + 1), 13.0f);
+            float y = ROW0 + ROWP * (float)o;
+            print(Print::LEGEND, {74.0f, y - 8.0f, 16.0f, 16.0f}, String(o + 1), 13.0f);
             for (int c = 0; c < 10; c++)
                 lknob(X[c], y, 34, pk(oscP(o, PRM[c])), {});
             ltoggle(X[10], y, pk(oscP(o, O_SYNC)), {}, true);
             ltoggle(X[11], y, pk(oscP(o, O_KEY)), {}, true);
         }
-        print(Print::BAR, {62.0f, 616.0f, 578.0f, 1.0f}, {}, 0.0f);   /* (a hairline under the rows) */
-        lknob(102, 652, 36, pk(L_SUB), "Sub Octave");
-        lknob(164, 652, 36, pk(L_SLOP), "Slop");
-        lknob(226, 652, 36, pk(L_FM_MODE), "FM Mode");
-        lknob(288, 652, 36, pk(L_GLIDE_MODE), "Glide Mode");
-        lknob(350, 652, 36, pk(L_KEY_ASSIGN), "Key Assign");
-        lknob(412, 652, 36, pk(L_UNI_MODE), "Unison Mode");
+        print(Print::BAR, {74.0f, HAIR, 592.0f, 1.0f}, {}, 0.0f);   /* (a hairline under the rows) */
+        const int CP[6] = {L_SUB, L_SLOP, L_FM_MODE, L_GLIDE_MODE, L_KEY_ASSIGN, L_UNI_MODE};
+        const char *CN[6] = {"Sub Octave", "Slop", "FM Mode", "Glide Mode", "Key Assign", "Unison Mode"};
+        for (int i = 0; i < 6; i++)                 /* (spread under the rows, centred on them) */
+            lknob(145.0f + 90.0f * (float)i, 690.0f, 36, pk(CP[i]), CN[i]);
     }
 
-    /* CHARACTER */
-    bar(658, 768, LOWBAR, "CHARACTER");
-    lknob(688, 404, 40, pk(L_GIRTH), "Girth");
-    lknob(738, 404, 40, pk(L_AIR), "Air");
-    lknob(688, 484, 40, pk(L_HACK), "Hack");
-    lknob(738, 484, 40, pk(L_DECIMATE), "Decimation");
-    lknob(713, 564, 40, pk(L_DRIVE), "Drive");
+    /* CHARACTER over FEEDBACK: one column */
+    bar(694, 814, LOWBAR, "CHARACTER", 600.0f);
+    lknob(727, 408, 40, pk(L_GIRTH), "Girth");
+    lknob(781, 408, 40, pk(L_AIR), "Air");
+    lknob(727, 480, 40, pk(L_HACK), "Hack");
+    lknob(781, 480, 40, pk(L_DECIMATE), "Decimation");
+    lknob(754, 552, 40, pk(L_DRIVE), "Drive");
+    bar(694, 814, 604.0f, "FEEDBACK");
+    lknob(727, 668, 40, pk(L_FB_AMT), "Amount");
+    lknob(781, 668, 40, pk(L_FB_TUNE), "Tuning");
 
     /* LOW-PASS FILTER */
-    bar(780, 1040, LOWBAR, "LOW-PASS FILTER");
-    lknob(816, 402, 54, pk(L_CUTOFF), "Frequency");
-    lknob(882, 402, 44, pk(L_RESO), "Resonance");
-    lknob(942, 402, 40, pk(L_KEYAMT), "Key Amount");
-    ltoggle(1006, 402, pk(L_POLE4), "4 Pole");
-    lknob(816, 478, 42, pk(L_FENV_AMT), "Env Amount");
-    lknob(882, 478, 42, pk(L_FVEL), "Velocity");
-    ltoggle(1006, 478, pk(L_FREP), "Repeat");
+    bar(824, 1046, LOWBAR, "LOW-PASS FILTER");
+    lknob(866, 402, 54, pk(L_CUTOFF), "Frequency");
+    lknob(944, 402, 44, pk(L_RESO), "Resonance");
+    lknob(1010, 402, 38, pk(L_KEYAMT), "Key Amount");
+    lknob(866, 478, 42, pk(L_FENV_AMT), "Env Amount");
+    lknob(932, 478, 42, pk(L_FVEL), "Velocity");
+    ltoggle(984, 478, pk(L_POLE4), "4 Pole", true);
+    ltoggle(1020, 478, pk(L_FREP), "Repeat", true);
     {
         const int stg[5] = {L_FDEL, L_FATT, L_FDEC, L_FSUS, L_FREL};
         const char *nm[5] = {"Delay", "Attack", "Decay", "Sustain", "Release"};
         for (int i = 0; i < 5; i++)
-            fader(822.0f + 44.0f * (float)i, 520.0f, 186.0f, pk(stg[i]), nm[i]);
+            fader(851.0f + 42.0f * (float)i, 520.0f, 186.0f, pk(stg[i]), nm[i]);
     }
 
     /* HIGH-PASS FILTER */
-    bar(1052, 1132, LOWBAR, "HIGH-PASS");
-    lknob(1092, 404, 44, pk(L_HPF_CUT), "Frequency");
-    lknob(1092, 488, 44, pk(L_HPF_RES), "Resonance");
-    lknob(1092, 572, 40, pk(L_HPF_KEY), "Key Amount");
+    bar(1056, 1146, LOWBAR, "HIGH-PASS");
+    lknob(1101, 412, 44, pk(L_HPF_CUT), "Frequency");
+    lknob(1101, 494, 44, pk(L_HPF_RES), "Resonance");
+    lknob(1101, 576, 40, pk(L_HPF_KEY), "Key Amount");
 
     /* AMPLIFIER */
-    bar(1144, 1374, LOWBAR, "AMPLIFIER");
-    lknob(1174, 402, 40, pk(L_AENV_AMT), "Env Amount");
-    lknob(1230, 402, 40, pk(L_AVEL), "Velocity");
-    lknob(1286, 402, 40, pk(L_PAN_SPREAD), "Pan Spread");
-    lknob(1342, 402, 40, pk(L_PGM_VOL), "Volume");
-    ltoggle(1174, 478, pk(L_AREP), "Repeat");
+    bar(1156, 1376, LOWBAR, "AMPLIFIER");
+    lknob(1188, 402, 38, pk(L_AENV_AMT), "Env Amount");
+    lknob(1240, 402, 38, pk(L_AVEL), "Velocity");
+    lknob(1292, 402, 38, pk(L_PAN_SPREAD), "Pan Spread");
+    lknob(1344, 402, 38, pk(L_PGM_VOL), "Volume");
+    ltoggle(1344, 478, pk(L_AREP), "Repeat", true);
     {
         const int stg[5] = {L_ADEL, L_AATT, L_ADEC, L_ASUS, L_AREL};
         const char *nm[5] = {"Delay", "Attack", "Decay", "Sustain", "Release"};
         for (int i = 0; i < 5; i++)
-            fader(1178.0f + 44.0f * (float)i, 520.0f, 186.0f, pk(stg[i]), nm[i]);
+            fader(1182.0f + 42.0f * (float)i, 520.0f, 186.0f, pk(stg[i]), nm[i]);
     }
 
-    /* FEEDBACK */
-    bar(1386, 1466, LOWBAR, "FEEDBACK");
-    lknob(1426, 404, 44, pk(L_FB_AMT), "Amount");
-    lknob(1426, 488, 44, pk(L_FB_TUNE), "Tuning");
-
-    /* DELAY: all four, a row each (HP: its filter a high-pass, else a low-pass) */
-    bar(1478, 1784, LOWBAR, "DELAY");
+    /* DELAY: all four, a row each (HP: its filter a high-pass, else a low-pass), on the oscillators' rows */
+    bar(1386, 1784, LOWBAR, "DELAY");
     {
-        const float X[7] = {1516, 1558, 1600, 1642, 1684, 1724, 1762};
+        const float X[7] = {1448, 1498, 1548, 1598, 1648, 1698, 1744};
         const char *H[7] = {"Time", "Amount", "Feedback", "Filter", "Pan", "Sync", "HP"};
         const int PRM[5] = {D_TIME, D_AMT, D_FB, D_FILT, D_PAN};
         for (int c = 0; c < 7; c++)
-            header(X[c], 364.0f, H[c]);
+            header(X[c], HEAD, H[c]);
         for (int d = 0; d < 4; d++) {
-            float y = 404.0f + 58.0f * (float)d;
-            print(Print::LEGEND, {1482.0f, y - 8.0f, 14.0f, 16.0f}, String(d + 1), 13.0f);
+            float y = ROW0 + ROWP * (float)d;
+            print(Print::LEGEND, {1408.0f, y - 8.0f, 16.0f, 16.0f}, String(d + 1), 13.0f);
             for (int c = 0; c < 5; c++)
                 lknob(X[c], y, 34, pk(dlyP(d, PRM[c])), {});
             ltoggle(X[5], y, pk(dlyP(d, D_SYNC)), {}, true);
             ltoggle(X[6], y, pk(dlyP(d, D_MODE)), {}, true);
         }
+        print(Print::BAR, {1408.0f, HAIR, 352.0f, 1.0f}, {}, 0.0f);   /* (the same hairline; the tag under it) */
     }
 }
 
@@ -637,11 +642,10 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
             }
         {
             /* a section: its amber frame from its name's line down to the row's end */
-            auto fr = Rectangle<float>(p.r.getX() - 4.0f, p.r.getCentreY(), p.r.getWidth() + 8.0f,
-                                       (p.r.getY() < 100.0f ? 330.0f : 748.0f) - p.r.getCentreY());
+            const float bottom = p.size > 100.0f ? p.size : p.r.getY() < 100.0f ? 330.0f : 748.0f;   /* (size: its own bottom) */
+            auto fr = Rectangle<float>(p.r.getX() - 4.0f, p.r.getCentreY(), p.r.getWidth() + 8.0f, bottom - p.r.getCentreY());
             drawSectionFrame(g, fr, p.text);
-            szoom::record(Rectangle<float>(p.r.getX() - 4.0f, p.r.getY() - 4.0f, p.r.getWidth() + 8.0f,
-                                           (p.r.getY() < 100.0f ? 330.0f : 752.0f) - p.r.getY()),
+            szoom::record(Rectangle<float>(p.r.getX() - 4.0f, p.r.getY() - 4.0f, p.r.getWidth() + 8.0f, bottom + 4.0f - p.r.getY()),
                           szoom::tabFor(p.text, font(Face::title, 12.5f).withExtraKerningFactor(0.14f), p.r.getX(), p.r.getY(), p.r.getHeight(),
                                         Justification::centred, p.r.getWidth()));
             break;
@@ -665,7 +669,7 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         }
         }
     }
-    drawTag(g, {1612.0f, 662.0f, 168.0f, 50.0f});
+    drawTag(g, Rectangle<float>(160.0f, 46.0f).withCentre({1585.0f, 694.0f}));   /* (centred under the delays' hairline) */
     g.setColour(col::legend);                    /* LIGHT and GRAPHICS HQ (their buttons in the top strip) */
     g.setFont(font(Face::title, 10.5f));
     g.drawText("LIGHT", Rectangle<float>(1430.0f - 40.0f, 25.0f, 80.0f, 14.0f), Justification::centred, false);
