@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
-/* The look of a Prophet 12 desktop module, as it sits on a studio desk under one lamp: a dark charcoal steel panel
- * under a fine powder coat, red printed section frames that hand the signal on to the next (a tab with the name, an
- * arrow out), light grey rubber caps on the buttons that glow red-orange when lit, black knurled knobs with a turned
- * metal ring and a white line (each one a little different: worn, dusty, its knurl turned its own way), tiny red
- * voice LEDs, an OLED behind glass, walnut cheeks. Fonts embedded (Fira Sans, Anonymous Pro: SIL OFL, fonts/).
+/* PROBLEM 12's own look, as it sits on a studio desk under one lamp: a graphite aluminium sheet, bead-blasted and
+ * anodised (a fine grain with a faint brushing across it), cream legends, the section names engraved in amber between
+ * hairlines, black anodised end cheeks with screws, dark rubber caps on the buttons that glow amber when lit, knobs
+ * with a black ribbed skirt and a turned aluminium top (each one a little different: worn, dusty, turned its own
+ * way), fader caps with an amber line, amber LEDs, an amber display behind glass. Fonts embedded (Fira Sans,
+ * Anonymous Pro: SIL OFL, fonts/).
  *
- * The light: one lamp above and to the right. Its reflection shows on the panel only where the coat is smooth
- * enough to catch it (a broken streak, not a sheet), on the knobs' rings and the buttons' tops, on the glass. */
+ * The light: one lamp above and to the right. Its reflection shows on the panel only where the sheet is smooth
+ * enough to catch it (a broken streak, not a sheet), on the knobs' tops and the buttons' edges, on the glass. */
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <vector>
@@ -16,8 +17,12 @@ namespace p12ui
 {
 namespace col
 {
-const juce::Colour panel{0xff2b2c2f}, red{0xffc4262c}, redPrint{0xffb8232a}, legend{0xffebeae6}, dim{0xffa3a3a0},
-    redLed{0xffff2d1c}, oledBg{0xff020304}, oled{0xffeef4ff}, oledDim{0xff6c7686}, cap{0xffc3c4c6};
+/* graphite and amber: a bead-blasted graphite aluminium sheet, cream legends, amber for what speaks (the section
+ * names, the LEDs, the lit buttons, the display) */
+const juce::Colour panel{0xff303236}, amber{0xffffa733}, amberPrint{0xffe39a3b}, legend{0xffe9e2d2}, dim{0xffa8a196},
+    amberLed{0xffffa020}, oledBg{0xff0b0603}, oled{0xffffb648}, oledDim{0xff8c5a20}, cap{0xffc3c4c6};
+/* (the old names, for the MPC skin's code) */
+const juce::Colour red = amber, redPrint = amberPrint, redLed = amberLed;
 }
 
 enum class Face { label, title, logo, mono };
@@ -68,6 +73,10 @@ void drawLampReflection(juce::Graphics &, juce::Rectangle<float> r, float px);
 void drawWear(juce::Graphics &, juce::Rectangle<float> r, float px, const std::vector<juce::Point<float>> &played,
               const std::vector<juce::Rectangle<float>> &keepOut);
 void drawWood(juce::Graphics &, juce::Rectangle<float> r, int seed, bool left);
+/* an end cheek: black anodised aluminium, a chamfer catching the lamp, two countersunk screws */
+void drawEndCap(juce::Graphics &, juce::Rectangle<float> r, int seed, bool left);
+/* a section's name: engraved in amber between two hairlines across its top */
+void drawSectionHeader(juce::Graphics &, juce::Rectangle<float> r, const juce::String &title);
 void drawTag(juce::Graphics &, juce::Rectangle<float> r);
 /* the display's glass and bezel */
 void drawDisplayBezel(juce::Graphics &, juce::Rectangle<float> bezel, juce::Rectangle<float> glass);

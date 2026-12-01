@@ -995,17 +995,11 @@ Panel::Problem12Panel(Problem12Processor &p) : proc(p)
 {
     setLookAndFeel(&look);
     setSize(W, H);
-    for (auto *pg : {&deskPage, &overPage}) {
-        addAndMakeVisible(*pg);
-        pg->setBounds(0, 0, W, H);
-    }
-    target = &deskPage;
-    build();
+    addAndMakeVisible(overPage);
+    overPage.setBounds(0, 0, W, H);
     target = &overPage;
     buildOverview();
     target = nullptr;
-    deskPage.setVisible(view() == 0);
-    overPage.setVisible(view() == 1);
     phone = proc.remote.makeButton(juce::Colour(0xffd9d9d9), juce::Colour(0xff1c1c1e));
     addAndMakeVisible(*phone);
     placePhone();
@@ -1591,166 +1585,17 @@ void Panel::tapTempo()
 }
 
 /* ------------------------------------------------------------------------------- the build --- */
-void Panel::build()
-{
-    using juce::Point;
-    int seed = 1;
-    auto button = [&](float cx, float cy, std::function<void()> press, std::function<bool()> on, bool dark = false) {
-        auto *b = add<Btn>(std::move(press), std::move(on), seed++, dark);
-        b->setBounds(juce::Rectangle<float>(BW * 2.0f, BH * 2.6f).withCentre({cx, cy}).toNearestInt());
-        return b;
-    };
-    auto knob = [&](float cx, float cy, float d, Knob::Target t) {
-        auto *k = add<Knob>(std::move(t), seed++ * 3 + 17);
-        k->setBounds(juce::Rectangle<float>(d, d).withCentre({cx, cy}).toNearestInt());
-        return k;
-    };
-    auto sectionIs = [this](Sec s, int i = -1) { return [this, s, i] { return sec == s && (i < 0 || idx == i); }; };
-
-    /* MODULATION, ARPEGGIATOR, AUX ENVELOPES */
-    button(163, 173, [this] { show(S_MOD); }, sectionIs(S_MOD));
-    button(163, 253, [this] { show(S_MOD); }, sectionIs(S_MOD));
-    auto *arp = button(287, 173, [this] {
-        int v = proc.value(layer(), L_ARP_ON);
-        proc.setValue(layer(), L_ARP_ON, v ? 0 : 1);
-        show(S_ARP);
-    }, [this] { return proc.value(layer(), L_ARP_ON) != 0; });
-    arp->param = [this] { return proc.lp(layer(), L_ARP_ON); };
-    button(287, 253, [this] { tapTempo(); }, [this] { return proc.beatLed[layer()].load() && (proc.value(layer(), L_ARP_ON) || sec == S_ARP); });
-    button(411, 173, [this] { show(S_ENV, 0); }, sectionIs(S_ENV, 0));
-    button(411, 253, [this] { show(S_ENV, 1); }, sectionIs(S_ENV, 1));
-    /* LFO 1-4 and their LEDs */
-    for (int k = 0; k < 4; k++)
-        button(535, 143 + 52.0f * (float)k, [this, k] { show(S_LFO, k); }, sectionIs(S_LFO, k));
-    {
-        std::vector<Point<float>> at;
-        for (int k = 0; k < 4; k++)
-            at.push_back({583.0f, 143.0f + 52.0f * (float)k});
-        auto *l = add<Leds>(at, [this](int k) {
-            float v = proc.lfoNow[layer()][k].load();
-            int amt = proc.value(layer(), lfoP(k, LF_AMT));
-            return amt > 0 ? juce::jmax(0.0f, v) : 0.0f;
-        });
-        l->setBounds(570, 125, 26, 220);
-    }
-    /* the display, its soft knobs and keys */
-    display = add<Display>(*this);
-    display->setBounds(GLASS.toNearestInt());
-    for (int c = 0; c < 4; c++) {
-        auto *k = add<Knob>([this, c](int d) { turnField(c, d); }, [this, c] { return fieldParam(c); }, 900 + c);
-        k->setBounds(juce::Rectangle<float>(60.0f, 60.0f).withCentre({COLX[c], 106.0f}).toNearestInt());
-        button(COLX[c], 364.0f, [this, c] { softKey(c); }, [this, c] {
-            auto t = tabs();
-            return sec != S_HOME && sec != S_LAYER && t.size() > 1 && c == tab;
-        }, true);
-    }
-    /* BANK and PROGRAM SELECT; GLOBAL, COMPARE, WRITE, DISPLAY PROGRAM */
-    {
-        auto *k = add<Knob>([this](int d) { stepBank(d); }, [] { return (juce::RangedAudioParameter *)nullptr; }, 931);
-        k->setBounds(juce::Rectangle<float>(62.0f, 62.0f).withCentre({1220.0f, 122.0f}).toNearestInt());
-        auto *k2 = add<Knob>([this](int d) { stepProgram(d); }, [] { return (juce::RangedAudioParameter *)nullptr; }, 937);
-        k2->setBounds(juce::Rectangle<float>(62.0f, 62.0f).withCentre({1220.0f, 252.0f}).toNearestInt());
-    }
-    button(1300, 104, [this] { show(S_GLOBAL); }, sectionIs(S_GLOBAL));
-    button(1300, 168, [this] { proc.setCompare(!proc.compare); }, [this] { return proc.compare; });
-    button(1300, 232, [this] { writeDialog(); }, [] { return false; });
-    button(1300, 296, [this] { show(S_HOME); }, sectionIs(S_HOME), true);
-    /* the voice LEDs: A 1-6, B 7-12 */
-    {
-        std::vector<Point<float>> at;
-        for (int i = 0; i < 12; i++)
-            at.push_back({1436.0f + 34.0f * (float)(i % 6), i < 6 ? 236.0f : 282.0f});
-        auto *l = add<Leds>(at, [this](int i) { return proc.voiceLevel[i].load(); });
-        l->setBounds(1420, 222, 210, 76);
-    }
-    /* UNISON, GLIDE, HOLD */
-    auto *uni = button(132, 470, [this] {
-        proc.setValue(layer(), L_UNISON, proc.value(layer(), L_UNISON) ? 0 : 1);
-        show(S_UNI);
-    }, [this] { return proc.value(layer(), L_UNISON) != 0; });
-    uni->param = [this] { return proc.lp(layer(), L_UNISON); };
-    auto *gl = button(132, 548, [this] {
-        proc.setValue(layer(), L_GLIDE, proc.value(layer(), L_GLIDE) ? 0 : 1);
-        show(S_GLIDE);
-    }, [this] { return proc.value(layer(), L_GLIDE) != 0; });
-    gl->param = [this] { return proc.lp(layer(), L_GLIDE); };
-    button(132, 626, [this] { proc.command(Problem12Processor::C_HOLD, proc.holdNow.load() ? 0 : 1); }, [this] { return proc.holdNow.load(); });
-    /* OSCILLATORS 1-4 */
-    for (int o = 0; o < 4; o++)
-        button(272, 461 + 60.0f * (float)o, [this, o] { show(S_OSC, o); }, sectionIs(S_OSC, o));
-    /* the SELECTs */
-    button(463, 488, [this] { show(S_CHAR); }, sectionIs(S_CHAR));
-    button(646, 452, [this] { show(S_LPF); }, sectionIs(S_LPF));
-    button(848, 452, [this] { show(S_HPF); }, sectionIs(S_HPF));
-    button(1030, 488, [this] { show(S_AMP); }, sectionIs(S_AMP));
-    button(1192, 488, [this] { show(S_FB); }, sectionIs(S_FB));
-    for (int d = 0; d < 4; d++)
-        button(1358, 461 + 60.0f * (float)d, [this, d] { show(S_DLY, d); }, sectionIs(S_DLY, d));
-    /* the filters' knobs */
-    knob(646, 532, 70, [this] { return proc.lp(layer(), L_CUTOFF); });
-    knob(646, 632, 60, [this] { return proc.lp(layer(), L_RESO); });
-    knob(848, 532, 70, [this] { return proc.lp(layer(), L_HPF_CUT); });
-    knob(848, 632, 60, [this] { return proc.lp(layer(), L_HPF_RES); });
-    /* EDIT LAYER B, SPLIT, STACK */
-    button(1012, 626, [this] {
-        proc.editLayer = proc.editLayer.load() ? 0 : 1;
-        if (sec == S_HOME)
-            show(S_LAYER);
-    }, [this] { return proc.editLayer.load() == 1; });
-    auto *sp = button(1108, 626, [this] {
-        proc.setProgValue(G_LAYER_MODE, proc.progValue(G_LAYER_MODE) == LM_SPLIT ? LM_SINGLE : LM_SPLIT);
-        show(S_LAYER);
-    }, [this] { return proc.progValue(G_LAYER_MODE) == LM_SPLIT; });
-    sp->param = [this] { return proc.pp(G_LAYER_MODE); };
-    auto *st = button(1204, 626, [this] {
-        proc.setProgValue(G_LAYER_MODE, proc.progValue(G_LAYER_MODE) == LM_STACK ? LM_SINGLE : LM_STACK);
-        show(S_LAYER);
-    }, [this] { return proc.progValue(G_LAYER_MODE) == LM_STACK; });
-    st->param = [this] { return proc.pp(G_LAYER_MODE); };
-    /* the way to FADERS & KNOBS: a dark button over the name */
-    button(1424, 46, [this] { setView(1); }, [] { return false; }, true);
-    /* DISTORTION and VOLUME */
-    knob(1530, 498, 74, [this] { return proc.lp(layer(), L_DIST); });
-    knob(1530, 640, 74, [this] { return proc.apvts.getParameter("volume"); });
-}
-
-std::vector<szoom::Section> Panel::zoomSections()
-{
-    /* the display (its soft knobs and keys with it): a click on DISPLAY under it */
-    std::vector<szoom::Section> v;
-    auto f = font(Face::title, 13.0f);
-    v.push_back({BEZEL.expanded(4.0f), szoom::tabFor("DISPLAY", f, BEZEL.getCentreX() - 34.0f, BEZEL.getBottom() + 6.0f, 18.0f)});
-    return v;
-}
-
 /* --------------------------------------------------------------------------- the picture --- */
 void Panel::paintBackground(juce::Graphics &g, float sc)
 {
-    if (view() == 1)
-        paintOverview(g, sc);
-    else
-        paintDesk(g, sc);
+    paintOverview(g, sc);
 }
 
-/* PHONE: beside FADERS & KNOBS VIEW on the desktop module, above the auxiliary envelopes in the other view */
+/* PHONE: above the envelopes */
 void Panel::placePhone()
 {
     if (phone != nullptr)
-        phone->setBounds(view() == 1 ? juce::Rectangle<int>(1466, 12, 96, 24) : juce::Rectangle<int>(1290, 34, 96, 24));
-}
-
-void Panel::setView(int v)
-{
-    v = juce::jlimit(0, 1, v);
-    proc.uiView = v;
-    deskPage.setVisible(v == 0);
-    overPage.setVisible(v == 1);
-    placePhone();
-    backgroundScale = 0.0f;
-    background = juce::Image();
-    if (onViewChanged)
-        onViewChanged(v);
-    repaint();
+        phone->setBounds(1590, 12, 96, 24);
 }
 
 void Panel::touch(const juce::String &name, std::function<juce::String()> value)
@@ -1758,163 +1603,6 @@ void Panel::touch(const juce::String &name, std::function<juce::String()> value)
     touchName = name;
     touchValue = std::move(value);
     touchMs = juce::Time::getMillisecondCounter();
-}
-
-void Panel::paintDesk(juce::Graphics &g, float sc)
-{
-    using namespace juce;
-    const float px = 1.0f / jmax(0.25f, sc);
-    auto all = Rectangle<float>(0.0f, 0.0f, (float)W, (float)H);
-    g.fillAll(Colour(0xff111111));
-    auto metal = all.withTrimmedLeft(46.0f).withTrimmedRight(46.0f);
-    drawPanelFace(g, metal, sc);
-    drawLampReflection(g, metal, px);
-    /* the wear first, the print over it (the print is under the clear coat, worn with it) */
-    std::vector<Point<float>> played{{COLX[0], 106}, {COLX[1], 106}, {COLX[2], 106}, {COLX[3], 106}, {646, 532}, {1220, 252}, {1530, 640}};
-    std::vector<Rectangle<float>> keep{BEZEL, {1390, 80, 240, 100}};
-    drawWear(g, metal, px, played, keep);
-    drawWood(g, {0.0f, 0.0f, 46.0f, (float)H}, 11, true);
-    drawWood(g, {(float)W - 46.0f, 0.0f, 46.0f, (float)H}, 23, false);
-    drawPanelEdge(g, metal);
-
-    /* the rear's connectors, printed along the top edge */
-    {
-        struct Lb { float x; const char *t; };
-        static const Lb top[] = {{150, "Headphones"}, {262, "Left"}, {322, "Right"}, {378, "Left"}, {434, "Right"}, {512, "Off / On"},
-                                 {620, "Power"},      {738, "MIDI Thru"}, {818, "MIDI Out"}, {898, "MIDI In"}, {990, "Pedal 2"}, {1066, "Pedal 1"},
-                                 {1146, "Sustain"},   {1232, "USB"}};
-        for (auto &l : top)
-            drawLegend(g, l.t, {l.x - 50.0f, 14.0f, 100.0f, 16.0f}, 11.0f, Justification::centred, col::legend.withAlpha(0.86f));
-        drawLegend(g, "Main / A Outputs", {242.0f, 30.0f, 100.0f, 14.0f}, 10.5f, Justification::centred, col::legend.withAlpha(0.86f));
-        drawLegend(g, "B Outputs", {356.0f, 30.0f, 100.0f, 14.0f}, 10.5f, Justification::centred, col::legend.withAlpha(0.86f));
-    }
-    /* the upper row's group names, standing up */
-    drawVerticalTitle(g, "MODULATION", {110.0f, 213.0f}, 17.0f, col::legend);
-    drawVerticalTitle(g, "ARPEGGIATOR", {234.0f, 213.0f}, 17.0f, col::legend);
-    drawVerticalTitle(g, "AUX ENVELOPES", {358.0f, 213.0f}, 16.0f, col::legend);
-    drawVerticalTitle(g, "LFO", {490.0f, 222.0f}, 17.0f, col::legend);
-    auto under = [&](float cx, float cy, const String &t, float size = 12.5f) {
-        drawLegend(g, t, {cx - 60.0f, cy + 15.0f, 120.0f, 30.0f}, size, Justification::centredTop);
-    };
-    under(163, 173, "Assign Mod\nSource");
-    under(163, 253, "Assign Mod\nDestination");
-    under(287, 173, "Arpeggiator");
-    under(287, 253, "Tap Tempo");
-    under(411, 173, "Envelope 3");
-    under(411, 253, "Envelope 4");
-    for (int k = 0; k < 4; k++)
-        drawLegend(g, String(k + 1), {496.0f, 143.0f + 52.0f * (float)k - 9.0f, 14.0f, 18.0f}, 13.0f);
-    /* the display's window */
-    drawDisplayBezel(g, BEZEL, GLASS);
-    for (int c = 0; c < 4; c++) {                         /* the soft keys' leaders, as printed under the glass */
-        float x0 = GLASS.getX() + GLASS.getWidth() * (0.06f + 0.25f * (float)c), x1 = COLX[c];
-        g.setColour(col::legend.withAlpha(0.75f));
-        g.drawLine(x0 + 26.0f, GLASS.getBottom() + 7.0f, x1 + 10.0f, 350.0f, 1.2f);
-    }
-    drawLegend(g, "DISPLAY", {BEZEL.getCentreX() - 60.0f, BEZEL.getBottom() + 6.0f, 120.0f, 18.0f}, 11.5f, Justification::centred, col::dim);
-    /* BANK and PROGRAM SELECT, the program buttons */
-    under(1220, 140, "Bank\nSelect");
-    under(1220, 270, "Program\nSelect");
-    under(1300, 104, "Global");
-    under(1300, 168, "Compare");
-    under(1300, 232, "Write");
-    under(1300, 296, "Display\nProgram");
-    /* the name: PROBLEM, and a big 12 lit from behind (red light through the cut-out digits) */
-    {
-        g.setFont(font(Face::logo, 27.0f).withExtraKerningFactor(0.16f));
-        auto pr = Rectangle<float>(1398.0f, 80.0f, 230.0f, 32.0f);
-        g.setColour(Colours::black.withAlpha(0.35f));
-        g.drawText("PROBLEM", pr.translated(-1.0f, 2.0f), Justification::centredLeft, false);
-        g.setColour(Colour(0xfff2f1ed));
-        g.drawText("PROBLEM", pr, Justification::centredLeft, false);
-        GlyphArrangement ga;
-        ga.addLineOfText(font(Face::logo, 104.0f).withExtraKerningFactor(-0.02f), "12", 0.0f, 0.0f);
-        Path tp;
-        ga.createPath(tp);
-        auto tb = tp.getBounds();
-        tp.applyTransform(AffineTransform::translation(1398.0f - tb.getX(), 112.0f - tb.getY()).followedBy(
-            AffineTransform::scale(1.0f, 0.86f, 1398.0f, 112.0f)));
-        auto tr = tp.getBounds();
-        for (int i = 8; i >= 1; i--) {
-            g.setColour(Colour(0xffff2418).withAlpha(0.045f));
-            g.strokePath(tp, PathStrokeType((float)i * 3.2f));
-        }
-        g.setGradientFill(ColourGradient(Colour(0xffff8a64), tr.getX(), tr.getY(), Colour(0xffcc1208), tr.getRight(), tr.getBottom(), false));
-        g.fillPath(tp);
-        g.setColour(Colour(0xfffbe4da).withAlpha(0.85f));
-        g.strokePath(tp, PathStrokeType(1.6f));
-        g.setColour(Colours::white.withAlpha(0.22f));      /* (the lamp on the diffuser's top) */
-        g.fillRect(tr.withHeight(tr.getHeight() * 0.18f).reduced(6.0f, 0.0f).withY(tr.getY() + 4.0f).withHeight(2.0f));
-    }
-    drawLegend(g, "Faders & Knobs View", {1456.0f, 37.0f, 180.0f, 18.0f}, 12.5f, Justification::centredLeft);
-    /* the voice LEDs' numbers */
-    drawLegend(g, "A", {1404.0f, 227.0f, 16.0f, 18.0f}, 14.0f);
-    drawLegend(g, "B", {1404.0f, 273.0f, 16.0f, 18.0f}, 14.0f);
-    for (int i = 0; i < 12; i++)
-        drawLegend(g, String(i + 1), {1436.0f + 34.0f * (float)(i % 6) - 14.0f, (i < 6 ? 236.0f : 282.0f) - 25.0f, 28.0f, 14.0f}, 11.5f);
-
-    /* the lower row */
-    under(132, 470, "Unison");
-    under(132, 548, "Glide");
-    under(132, 626, "Hold");
-    for (auto &f : FRAMES)
-        drawFrame(g, {f.x, f.y, f.w, f.h}, f.title, f.arrow);
-    /* the oscillators' ring: each modulates the one above, 1 the last */
-    for (int o = 0; o < 4; o++)
-        drawLegend(g, String(o + 1), {236.0f, 461.0f + 60.0f * (float)o - 9.0f, 14.0f, 18.0f}, 13.0f);
-    g.setColour(col::legend);
-    for (int o = 0; o < 3; o++) {
-        Path a;
-        float y0 = 461.0f + 60.0f * (float)(o + 1) - 15.0f, y1 = 461.0f + 60.0f * (float)o + 15.0f;
-        a.addArrow({272.0f, y0, 272.0f, y1}, 1.6f, 8.0f, 6.0f);
-        g.fillPath(a);
-    }
-    {
-        Path ring;
-        ring.startNewSubPath(298.0f, 461.0f);
-        ring.lineTo(322.0f, 461.0f);
-        ring.lineTo(322.0f, 641.0f);
-        ring.lineTo(304.0f, 641.0f);
-        g.strokePath(ring, PathStrokeType(1.6f));
-        Path ah;
-        ah.addTriangle(298.0f, 641.0f, 306.0f, 636.0f, 306.0f, 646.0f);
-        g.fillPath(ah);
-        Graphics::ScopedSaveState ss(g);
-        g.addTransform(AffineTransform::rotation(MathConstants<float>::halfPi, 340.0f, 551.0f));
-        g.setFont(font(Face::label, 12.0f));
-        g.drawText("FM / AM / Sync", Rectangle<float>(140.0f, 16.0f).withCentre({340.0f, 551.0f}), Justification::centred, false);
-    }
-    under(463, 488, "Select");
-    under(646, 452, "Select");
-    under(848, 452, "Select");
-    under(1030, 488, "Select");
-    under(1192, 488, "Select");
-    for (int d = 0; d < 4; d++)
-        drawLegend(g, String(d + 1), {1322.0f, 461.0f + 60.0f * (float)d - 9.0f, 14.0f, 18.0f}, 13.0f);
-    /* the knobs' scales and names */
-    drawKnobScale(g, Rectangle<float>(80.0f, 80.0f).withCentre({646.0f, 532.0f}), false);
-    drawKnobScale(g, Rectangle<float>(70.0f, 70.0f).withCentre({646.0f, 632.0f}), false);
-    drawKnobScale(g, Rectangle<float>(80.0f, 80.0f).withCentre({848.0f, 532.0f}), false);
-    drawKnobScale(g, Rectangle<float>(70.0f, 70.0f).withCentre({848.0f, 632.0f}), false);
-    drawLegend(g, "Frequency", {586.0f, 575.0f, 120.0f, 16.0f}, 12.5f);
-    drawLegend(g, "Resonance", {586.0f, 670.0f, 120.0f, 16.0f}, 12.5f);
-    drawLegend(g, "Frequency", {788.0f, 575.0f, 120.0f, 16.0f}, 12.5f);
-    drawLegend(g, "Resonance", {788.0f, 670.0f, 120.0f, 16.0f}, 12.5f);
-    drawKnobScale(g, Rectangle<float>(86.0f, 86.0f).withCentre({1530.0f, 498.0f}), false);
-    drawKnobScale(g, Rectangle<float>(86.0f, 86.0f).withCentre({1530.0f, 640.0f}), false);
-    drawLegend(g, "Distortion", {1470.0f, 548.0f, 120.0f, 16.0f}, 13.0f);
-    {
-        Path tri;                                         /* (the red mark: what the distortion feeds) */
-        tri.addTriangle(1524.0f, 570.0f, 1536.0f, 570.0f, 1530.0f, 579.0f);
-        g.setColour(col::redPrint);
-        g.fillPath(tri);
-    }
-    drawLegend(g, "Volume", {1470.0f, 690.0f, 120.0f, 16.0f}, 13.0f);
-    under(1012, 626, "Edit Layer B\nHold: A + B", 12.0f);
-    under(1108, 626, "Split\nA | B", 12.0f);
-    under(1204, 626, "Stack\nA + B", 12.0f);
-    /* the maker */
-    drawTag(g, {206.0f, 700.0f, 300.0f, 50.0f});
 }
 
 void Panel::paint(juce::Graphics &g)
@@ -1945,8 +1633,7 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
 {
     addAndMakeVisible(panel);
     panel.setBounds(0, 0, Problem12Panel::W, Problem12Panel::H);
-    zoom.setSections(panel.view() == 0 ? Problem12Panel::zoomSections() : std::vector<szoom::Section>{});
-    panel.onViewChanged = [this](int v) { zoom.setSections(v == 0 ? Problem12Panel::zoomSections() : std::vector<szoom::Section>{}); };
+    zoom.setSections(panel.zoomSections());
     const double W = Problem12Panel::W, H = Problem12Panel::H;
     auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
     if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())

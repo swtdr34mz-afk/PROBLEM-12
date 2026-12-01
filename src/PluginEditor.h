@@ -1,21 +1,15 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
-/* The editor: the Prophet 12 desktop module's front panel, drawn at 1700 x 760 and scaled to the window (drag the
- * corner). As on the desktop module, the sections' SELECT buttons (OSCILLATORS 1-4, CHARACTER, the filters, AMPLIFIER,
- * FEEDBACK, DELAY 1-4, LFO 1-4, ENVELOPE 3 and 4, the modulation, the arpeggiator, UNISON, GLIDE, GLOBAL, the layers)
- * bring their parameters to the display: four at a time, under the four soft knobs above it, the soft keys below it
- * turning the pages. The display draws what it shows: the oscillator's cycle as it is, the filters' curves, the
- * envelopes, the delays' taps, the LFO moving, the matrix's sixteen slots.
+/* The editor: PROBLEM 12's own panel, drawn at 1840 x 760 and scaled to the window (drag the corner). Every parameter
+ * that shapes a sound on a knob or a fader of its own: all four oscillators and delays as rows, the three envelopes'
+ * stages on faders, the LFO, ENVELOPE 3/4 and the mod slot chosen with buttons (or the SLOT knob). The display shows
+ * the program and what was touched last, with its value; a click on the program's name opens the programs, a click
+ * on a knob with a list (a shape, a destination) opens the list. A click on a section's name zooms the section.
  *
- * With the mouse: a value on the display drags up and down (SHIFT: finer), the wheel steps it, a double click sets
- * it back, a click on a name opens the list; the program's name opens the programs. A right click on any knob, on a
- * soft knob or on a value: the host's own menu for that parameter (MIDI learn, automation). The display zooms to the
- * whole window: a click on DISPLAY under it.
+ * With the mouse: drag up and down (SHIFT: finer), the wheel steps, a double click sets back; a right click on any
+ * control: the host's own menu for that parameter (MIDI learn, automation).
  *
- * FADERS & KNOBS (the button at the top right): a second view, the panel of the Prophet 12 keyboard and more: every
- * parameter that matters in a DAW on a knob or a fader of its own, all four oscillators and delays at once, the
- * envelopes on faders, the LFO, ENVELOPE 3/4 and the mod slot chosen with a button. Its display shows the program and
- * what was touched last; a click on a knob with a list (a shape, a destination) opens the list. DESKTOP VIEW: back. */
+ * (Programs come in and go out as Prophet 12 SysEx too, for owners of the hardware: WRITE > Import / Export .syx.) */
 #pragma once
 #include "TipsText.h"
 #include "PluginProcessor.h"
@@ -25,7 +19,7 @@
 class Problem12Panel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 1700, H = 760;
+    static constexpr int W = 1840, H = 760;
     explicit Problem12Panel(Problem12Processor &);
     std::unique_ptr<juce::Component> phone;      /* PHONE: the phone remote's QR code (both views) */
     void placePhone();
@@ -34,7 +28,7 @@ public:
 
     Problem12Processor &proc;
     szoom::Sharp sharp;
-    static std::vector<szoom::Section> zoomSections();
+    std::vector<szoom::Section> zoomSections();
     int layer() const { return proc.editLayer.load(); }
 
     /* what the display shows: a section (and which of its four), a page of it */
@@ -80,18 +74,14 @@ public:
         virtual void poll() = 0;
     };
 
-    /* the views */
-    int view() const { return proc.uiView.load(); }
-    void setView(int v);
-    std::function<void(int)> onViewChanged;
-    /* FADERS & KNOBS: the LFO and the aux envelope chosen; what was touched last (its name, its value now) */
+    /* the LFO and the aux envelope chosen; what was touched last (its name, its value now) */
     int ovLfo = 0, ovEnv = 0;
     juce::String touchName;
     std::function<juce::String()> touchValue;
     juce::uint32 touchMs = 0;
     void touch(const juce::String &name, std::function<juce::String()> value);
     juce::String layerText(int p, int v) const { return layerField(p, {}).text(v); }
-    struct Print {                               /* (what the FADERS & KNOBS view prints round its controls) */
+    struct Print {                               /* (what the panel prints round its controls) */
         enum Kind { LEGEND, SCALE, SCALE_BI, SLOT, BAR, HEADER } kind;
         juce::Rectangle<float> r;
         juce::String text;
@@ -100,10 +90,8 @@ public:
 
 private:
     void timerCallback() override;
-    void build();
     void buildOverview();
     void paintBackground(juce::Graphics &, float sc);
-    void paintDesk(juce::Graphics &, float sc);
     void paintOverview(juce::Graphics &, float sc);
     Field layerField(int p, const juce::String &label) const;
     Field progField(int p, const juce::String &label) const;
@@ -119,7 +107,7 @@ private:
     struct Page : juce::Component {
         Page() { setInterceptsMouseClicks(false, true); }
     };
-    Page deskPage, overPage;
+    Page overPage;
     juce::Component *target = nullptr;           /* (where add() puts what it makes) */
     std::vector<Print> ovPrint;
 };

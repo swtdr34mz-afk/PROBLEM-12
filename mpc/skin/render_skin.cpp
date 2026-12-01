@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
-/* The MPC skin's pictures, drawn with the VST3's own art (src/ui/Look.cpp: the charcoal panel, the red frames, the
+/* The MPC skin's pictures, drawn with the VST3's own art (src/ui/Look.cpp: the graphite panel, the amber frames, the
  * knurled knobs, the rubber buttons, the LEDs, the maker's tag), on the MPC's six pages (its function keys; a second
- * press: the same page for layer B). As on the Prophet 12 desktop module, a section with four of a kind (the
+ * press: the same page for layer B). A section with four of a kind (the
  * oscillators, the envelopes, the LFOs, the delays) has select buttons: the knobs show the one selected.
  *
  *   OSC      the four OSCILLATORS (select 1-4), SUB, SLOP, FM MODE
@@ -146,8 +146,8 @@ std::vector<Page> pages()
         for (int o = 0; o < 4; o++)
             s.r.push_back(Rectangle<float>(BW + 14.0f, BH + 10.0f).withCentre({130.0f, 64.0f + 76.0f * (float)o}));
         pg.sels.push_back(s);
-        row(pg, L + 30, L + 236, 470, {{'k', "sub", "SUB OCT"}, {'k', "slop", "SLOP"}}, 58);
-        pg.ctls.push_back({Ctl::button, "fm_mode", 132, 553, "FM: EXP / LIN", 70, true});
+        row(pg, L + 30, L + 236, 452, {{'k', "sub", "SUB OCT"}, {'k', "slop", "SLOP"}}, 58);
+        pg.ctls.push_back({Ctl::button, "fm_mode", 132, 556, "FM: EXP / LIN", 70, true});
         pg.secs.push_back({{262, T0, R - 262, B1 - T0}, ""});
         for (int o = 0; o < 4; o++) {
             String n(o + 1);
@@ -398,7 +398,7 @@ Image drawCtl(const Image &bg, const Ctl &c, Rectangle<int> r, int index, int st
         bool lit = !c.cycle && index > 0;
         drawButton(g, Rectangle<float>(BW, BH).withCentre({c.x, c.y}), lit, false, false, seedOf(c));
         if (c.cycle) {                   /* (a cycling button: its value on the cap) */
-            g.setColour(Colour(0xff2a2b2e));
+            g.setColour(col::legend);
             g.setFont(font(Face::title, 12.5f));
             g.drawText(valueText(c.id, rangeOf(c.id).lo + index).toUpperCase().substring(0, 8),
                        Rectangle<float>(BW, BH).withCentre({c.x, c.y}), Justification::centred, false);
