@@ -14,6 +14,7 @@
 #include "TipsText.h"
 #include "PluginProcessor.h"
 #include "ui/Look.h"
+#include "ui/Render.h"
 #include "SectionZoom.h"
 
 class Problem12Panel : public juce::Component, private juce::Timer
@@ -73,6 +74,17 @@ public:
         virtual ~Live() = default;
         virtual void poll() = 0;
     };
+    /* the light (LIGHT): set, remembered; render: the knobs, buttons and shadows rendered again for it */
+    void applyLight(const rvart::Light &l, bool render);
+    void openLight();
+    void paintOverChildren(juce::Graphics &) override;
+    juce::Component *lightButton = nullptr;
+    /* the panel's picture made again */
+    void redrawPanel()
+    {
+        background = juce::Image();
+        repaint();
+    }
 
     /* the LFO and the aux envelope chosen; what was touched last (its name, its value now) */
     int ovLfo = 0, ovEnv = 0;
@@ -122,6 +134,11 @@ public:
 private:
     Problem12Processor &proc;
     juce::SharedResourcePointer<p12ui::UiResources> resources;
+    /* the rendered knobs' and buttons' pictures: freed with the last editor */
+    struct Rendered {
+        ~Rendered() { rvart::releaseRendered(); }
+    };
+    juce::SharedResourcePointer<Rendered> rendered;
     Problem12Panel panel;
     szoom::Driver zoom{*this, panel, (float)Problem12Panel::W, (float)Problem12Panel::H, p12ui::col::legend, p12ui::col::red, &panel.sharp};
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */

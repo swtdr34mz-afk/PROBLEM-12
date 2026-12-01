@@ -569,15 +569,26 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
     auto all = Rectangle<float>(0.0f, 0.0f, (float)W, (float)H);
     g.fillAll(Colour(0xff0c0c0d));
     auto metal = all.withTrimmedLeft(CAP).withTrimmedRight(CAP);
-    drawPanelFace(g, metal, sc);
-    drawLampReflection(g, metal, px);
-    /* the wear: round the knobs played most (the cutoff, the volume, the mod amount, the LFO rate ...) */
-    std::vector<Point<float>> played{{816, 402}, {90, 110}, {1352, 244}, {666, 110}, {882, 402}, {1426, 404}, {356, 110}};
-    std::vector<Rectangle<float>> keep{OV_BEZEL, OV_BEZEL.withY(44.0f).withHeight(50.0f)};
-    drawWear(g, metal, px, played, keep);
-    drawEndCap(g, {0.0f, 0.0f, CAP, (float)H}, 11, true);
-    drawEndCap(g, {(float)W - CAP, 0.0f, CAP, (float)H}, 23, false);
-    drawPanelEdge(g, metal);
+    /* the desktop look (as REEVES and TREEGONE): a deep black powder-coated sheet, the lamp's pool on it */
+    g.setGradientFill(ColourGradient(Colour(0xff111113), 0.0f, metal.getY(), Colour(0xff0a0a0b), 0.0f, metal.getBottom(), false));
+    g.fillRect(metal);
+    {
+        Random rnd(1212);                        /* (its fine texture) */
+        for (int i = 0; i < 14000; i++) {
+            float x = metal.getX() + rnd.nextFloat() * metal.getWidth(), y = metal.getY() + rnd.nextFloat() * metal.getHeight();
+            g.setColour((rnd.nextBool() ? Colours::white : Colours::black).withAlpha(0.022f + 0.03f * rnd.nextFloat()));
+            g.fillRect(x, y, 1.0f, 1.0f);
+        }
+    }
+    rvart::lampFalloff(g, metal);
+    /* the end cheeks: dark anodised aluminium */
+    drawMetalCheek(g, {0.0f, 0.0f, CAP, (float)H}, false, 11);
+    drawMetalCheek(g, {(float)W - CAP, 0.0f, CAP, (float)H}, true, 23);
+    for (float x : {CAP, (float)W - CAP}) {
+        bool left = x < 100.0f;
+        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), x, 0.0f, Colours::transparentBlack, x + (left ? 12.0f : -12.0f), 0.0f, false));
+        g.fillRect(left ? Rectangle<float>(x, 0.0f, 12.0f, (float)H) : Rectangle<float>(x - 12.0f, 0.0f, 12.0f, (float)H));
+    }
 
     /* the name over the display: engraved, cream and amber */
     {
@@ -624,12 +635,17 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
                 g.fillRect(p.r);
                 break;
             }
-            drawSectionHeader(g, p.r, p.text);
+        {
+            /* a section: its amber frame from its name's line down to the row's end */
+            auto fr = Rectangle<float>(p.r.getX() - 4.0f, p.r.getCentreY(), p.r.getWidth() + 8.0f,
+                                       (p.r.getY() < 100.0f ? 330.0f : 748.0f) - p.r.getCentreY());
+            drawSectionFrame(g, fr, p.text);
             szoom::record(Rectangle<float>(p.r.getX() - 4.0f, p.r.getY() - 4.0f, p.r.getWidth() + 8.0f,
                                            (p.r.getY() < 100.0f ? 330.0f : 752.0f) - p.r.getY()),
                           szoom::tabFor(p.text, font(Face::title, 12.5f).withExtraKerningFactor(0.14f), p.r.getX(), p.r.getY(), p.r.getHeight(),
                                         Justification::centred, p.r.getWidth()));
             break;
+        }
         case Print::SLOT: {
             /* a fader's slot: cut through the panel, dark, its far edge catching the lamp; the scale at its left */
             auto s = p.r;
@@ -650,6 +666,30 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         }
     }
     drawTag(g, {1612.0f, 662.0f, 168.0f, 50.0f});
+    g.setColour(col::legend);                    /* LIGHT and GRAPHICS HQ (their buttons in the top strip) */
+    g.setFont(font(Face::title, 10.5f));
+    g.drawText("LIGHT", Rectangle<float>(1430.0f - 40.0f, 25.0f, 80.0f, 14.0f), Justification::centred, false);
+    g.drawText("GRAPHICS HQ", Rectangle<float>(1510.0f - 45.0f, 25.0f, 90.0f, 14.0f), Justification::centred, false);
+
+    /* a few years of use (worn round the knobs played most), and the lamp's reflection here and there */
+    std::vector<Point<float>> played{{816, 402}, {90, 110}, {1352, 244}, {666, 110}, {882, 402}, {1426, 404}, {356, 110}};
+    std::vector<Rectangle<float>> keep{OV_BEZEL, OV_BEZEL.withY(44.0f).withHeight(50.0f)};
+    for (auto *c : overPage.getChildren())
+        if (c->isVisible())
+            keep.push_back(c->getBounds().toFloat());
+    rvart::wear(g, metal, px, played, keep);
+    /* (no lamp reflection streak: on the big black sheet it read as a stain) */
+    /* the knobs and the buttons, rendered with their shadows on the sheet (each a little different); their lines,
+     * lights and presses drawn by themselves on top */
+    for (auto *c : overPage.getChildren()) {
+        if (!c->isVisible())
+            continue;
+        auto b = c->getBounds().toFloat();
+        if (auto *kn = dynamic_cast<Knob *>(c))
+            rvart::knobBody(g, Knob::capOf(b), kn->bodySeed(), rvart::BLACK);
+        else if (auto *bt = dynamic_cast<Btn *>(c))
+            rvart::buttonBody(g, bt->cap() + b.getPosition(), 1, false, bt->bodySeed());
+    }
 }
 
 std::vector<szoom::Section> Panel::zoomSections()
