@@ -161,6 +161,17 @@ Store &get() { if (store == nullptr) store = new Store(); return *store; }
 } // namespace
 
 void releaseRendered() { delete store; store = nullptr; }
+/* the sharpness a part is rendered at: the screen's, rounded up to a quarter step, so a window resized a little reuses
+ * what is made (drawn a hair smaller) instead of rendering every knob again */
+static float renderScale(juce::Graphics &g)
+{
+    float s = juce::jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    return juce::jmin(4.0f, std::ceil(s * 4.0f - 0.05f) / 4.0f);
+}
+bool sameLight(const Light &a, const Light &b)
+{
+    return a.u == b.u && a.v == b.v && a.warm == b.warm && a.hard == b.hard && a.room == b.room && a.vignette == b.vignette;
+}
 
 /* ------------------------------------------------------------------------------------ the light --- */
 static Light current;
@@ -472,7 +483,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     const int NS = hq ? (dens >= 1.5f ? 4 : 9) : (dens >= 1.5f ? 1 : 2), NL = hq ? 5 : 1;
     if (!hq) seed = seed % 6;                                  /* (SQ: six of each size and plastic, shared) */
     Random rnd(seed * 7919 + 13);
-    const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const float sc = renderScale(g);
     const float d = jmin(r.getWidth(), r.getHeight());
     const Point<float> c = r.getCentre();
     const float R = knobR(d), H = R * (tone == BLACK ? KNOB_TALL : 0.6f);
@@ -737,7 +748,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
     const bool hq = isHQ();
     const int NS = hq ? 4 : (g.getInternalContext().getPhysicalPixelScaleFactor() >= 1.5f ? 1 : 2);
     if (!hq) seed = seed % 8;
-    const float sc = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const float sc = renderScale(g);
     const float m = 6.0f;
     const int W = (int)std::ceil((r.getWidth() + 2 * m) * sc), Hh = (int)std::ceil((r.getHeight() + 2 * m) * sc);
     auto &made = get().buttons;

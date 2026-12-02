@@ -574,6 +574,18 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
     auto all = Rectangle<float>(0.0f, 0.0f, (float)W, (float)H);
     g.fillAll(Colour(0xff0c0c0d));
     auto metal = all.withTrimmedLeft(CAP).withTrimmedRight(CAP);
+    if (collecting) {                             /* (the sections' names only) */
+        szoom::record({OV_BEZEL.getX() - 14.0f, 44.0f, OV_BEZEL.getWidth() + 28.0f, 300.0f},
+                      {OV_BEZEL.getCentreX() - 110.0f, 52.0f, 220.0f, 36.0f});
+        for (auto &p : ovPrint)
+            if (p.kind == Print::BAR && p.r.getHeight() >= 2.0f) {
+                const float bottom = p.size > 100.0f ? p.size : p.r.getY() < 100.0f ? 330.0f : 748.0f;
+                szoom::record(Rectangle<float>(p.r.getX() - 4.0f, p.r.getY() - 4.0f, p.r.getWidth() + 8.0f, bottom + 4.0f - p.r.getY()),
+                              szoom::tabFor(p.text, font(Face::title, 12.5f).withExtraKerningFactor(0.14f), p.r.getX(), p.r.getY(), p.r.getHeight(),
+                                            Justification::centred, p.r.getWidth()));
+            }
+        return;
+    }
     /* the desktop look (as REEVES and TREEGONE): a deep black powder-coated sheet, the lamp's pool on it */
     g.setGradientFill(ColourGradient(Colour(0xff111113), 0.0f, metal.getY(), Colour(0xff0a0a0b), 0.0f, metal.getBottom(), false));
     g.fillRect(metal);
@@ -698,6 +710,10 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
 
 std::vector<szoom::Section> Panel::zoomSections()
 {
-    /* the sections: a click on a section's name zooms it (the names' places recorded as the picture prints them) */
-    return szoom::collect([this](juce::Graphics &g) { paintOverview(g, 1.0f); });
+    /* the sections: a click on a section's name zooms it (the names' places recorded as the picture prints them; only
+     * the names, nothing rendered: opening the window stays quick) */
+    collecting = true;
+    auto v = szoom::collect([this](juce::Graphics &g) { paintOverview(g, 1.0f); });
+    collecting = false;
+    return v;
 }
