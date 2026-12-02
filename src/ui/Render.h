@@ -11,7 +11,12 @@ namespace rvart {
 
 enum Tone { WHITE, CYAN, DARK, BLACK };
 
-void releaseRendered();                   /* (the rendered parts, freed with the last window) */
+void releaseRendered();                   /* (the rendered parts: freed with the last instance, or when the light changes) */
+/* kept by every instance of the plug-in: the rendered parts stay while one is open (a window opens at once the second
+ * time), freed with the last one - before the host can unload the DLL */
+struct Keeper {
+    ~Keeper() { releaseRendered(); }
+};
 void lampFalloff(juce::Graphics &g, juce::Rectangle<float> r);
 void lampReflection(juce::Graphics &g, juce::Rectangle<float> r, float px);
 void panelEdge(juce::Graphics &g, juce::Rectangle<float> r);
@@ -27,6 +32,7 @@ bool isHQ();
 struct Light { float u = -0.36f, v = -0.45f, warm = 0.08f, hard = 0.55f, room = 1.0f, vignette = 0.0f; int scene = 0; bool custom = false; };
 void setLight(const Light &l);
 const Light &light();
+bool sameLight(const Light &a, const Light &b);
 void lightVector(float &x, float &y, float &z);
 Light scene(int i);
 const char *sceneName(int i);

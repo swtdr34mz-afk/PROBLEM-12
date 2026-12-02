@@ -10,6 +10,7 @@
 #include "Engine.h"
 #include "Presets.h"
 #include "SwtdRemote.h"
+#include "ui/Render.h"
 
 class Problem12Processor : public juce::AudioProcessor
 {
@@ -68,7 +69,8 @@ public:
     juce::MidiMessageCollector uiMidi;
     std::atomic<float> uiScale{0.9f};
     std::atomic<bool> uiScaleSet{false};
-    std::atomic<int> uiView{0};                 /* the editor's view: 0 the desktop module, 1 FADERS & KNOBS */
+    std::atomic<int> uiView{0};
+    juce::SharedResourcePointer<rvart::Keeper> renderedParts;   /* (the editor's rendered knobs: kept while an instance lives) */                 /* the editor's view: 0 the desktop module, 1 FADERS & KNOBS */
     std::atomic<int> editLayer{0};              /* EDIT LAYER B: the panel shows layer B */
 
     juce::String programName() const;

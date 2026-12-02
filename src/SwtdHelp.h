@@ -243,8 +243,9 @@ private:
 };
 
 /* ------------------------------------------------------------------------------------------------ fitToScreen --- */
-/* A plugin window never opens larger than the screen it is on: at most ~86 % of its width and ~78 % of its height
- * (room for the DAW's window frame and title bar, so the resize corner stays reachable). Called at the end of the
+/* A plugin window never opens larger than the screen it is on: at most the screen less 40 px across and 90 px down
+ * (room for the DAW's window frame and title bar, so the resize corner stays reachable) - the same bounds the
+ * editor lets you drag it to, so a size you chose is the size it opens at next time. Called at the end of the
  * editor's constructor; it shrinks the window, keeping its proportions, only when it would not fit - whether it is a
  * fresh install (no size kept yet) or a size kept from a bigger screen. Checked again once the window is on screen,
  * on the display it actually opened on. */
@@ -254,7 +255,7 @@ inline void fitToScreen(juce::Component &ed)
         if (d == nullptr || c.getWidth() <= 0 || c.getHeight() <= 0)
             return;
         const auto a = d->userArea;
-        const double maxW = a.getWidth() * 0.86, maxH = a.getHeight() * 0.78;
+        const double maxW = a.getWidth() - 40.0, maxH = a.getHeight() - 90.0;
         const double k = juce::jmin(1.0, maxW / c.getWidth(), maxH / c.getHeight());
         if (k < 0.999)
             c.setSize(juce::jmax(1, (int)std::floor(c.getWidth() * k)), juce::jmax(1, (int)std::floor(c.getHeight() * k)));

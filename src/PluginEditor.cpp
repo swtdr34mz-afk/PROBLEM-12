@@ -1125,8 +1125,11 @@ Panel::Problem12Panel(Problem12Processor &p) : proc(p)
         l.warm = (float)winsize::setting("PROBLEM 12", "lightWarm", l.warm);
         l.hard = (float)winsize::setting("PROBLEM 12", "lightHard", l.hard);
         l.custom = winsize::setting("PROBLEM 12", "lightCustom", 0.0) > 0.5;
+        /* (the parts already rendered stay, unless another window changed the light meanwhile) */
+        bool changed = !rvart::sameLight(l, rvart::light());
         rvart::setLight(l);
-        rvart::releaseRendered();
+        if (changed)
+            rvart::releaseRendered();
     }
     setLookAndFeel(&look);
     setSize(W, H);

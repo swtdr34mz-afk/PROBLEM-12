@@ -120,6 +120,7 @@ private:
         Page() { setInterceptsMouseClicks(false, true); }
     };
     Page overPage;
+    bool collecting = false;                     /* (zoomSections: the names only, nothing painted) */
     juce::Component *target = nullptr;           /* (where add() puts what it makes) */
     std::vector<Print> ovPrint;
 };
@@ -134,11 +135,6 @@ public:
 private:
     Problem12Processor &proc;
     juce::SharedResourcePointer<p12ui::UiResources> resources;
-    /* the rendered knobs' and buttons' pictures: freed with the last editor */
-    struct Rendered {
-        ~Rendered() { rvart::releaseRendered(); }
-    };
-    juce::SharedResourcePointer<Rendered> rendered;
     Problem12Panel panel;
     szoom::Driver zoom{*this, panel, (float)Problem12Panel::W, (float)Problem12Panel::H, p12ui::col::legend, p12ui::col::red, &panel.sharp};
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */

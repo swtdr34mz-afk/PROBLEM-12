@@ -1,7 +1,11 @@
 # PROBLEM 12 – changes
 
 The newest first. To release a new version: raise the number in VERSION and put its notes here under
-"## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
+"## 1.6.3
+- Faster: the window opens in a fraction of the time. The rendered knobs and buttons are kept while PROBLEM 12 is loaded, so closing and reopening the window is instant, and resizing no longer renders every knob again.
+- Fixed: the window size you choose is kept. A size near the screen's edge was shrunk again on the next open.
+
+## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
 ## 1.6.2
