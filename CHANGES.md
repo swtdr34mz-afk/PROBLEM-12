@@ -8,9 +8,6 @@ Discord post follow.
 
 ## Unreleased
 
-## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
-downloads are built into it, and the website and the Discord post follow.
-
 ## 1.6.2
 - Lower row laid out anew: Oscillators and Delay on one shared grid with more room between the knobs, Character and Feedback stacked in one column, everything centred in its frame.
 - Low-pass filter: Key Amount moved up beside Resonance, 4 Pole and Repeat as small buttons; nothing touches any more.
