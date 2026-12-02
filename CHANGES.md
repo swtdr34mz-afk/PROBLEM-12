@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 1.6.3
+- Fix: the window opens at the size you left it at again. The screen check from the last update shrank it too eagerly; now it only steps in when the window really would not fit on your screen. (Thanks Mywpmusic for the report!)
+
 ## 1.6.2
 - Lower row laid out anew: Oscillators and Delay on one shared grid with more room between the knobs, Character and Feedback stacked in one column, everything centred in its frame.
 - Low-pass filter: Key Amount moved up beside Resonance, 4 Pole and Repeat as small buttons; nothing touches any more.
