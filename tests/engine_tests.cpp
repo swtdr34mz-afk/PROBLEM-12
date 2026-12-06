@@ -516,7 +516,9 @@ int main()
        usual (the brighter of before and after: a glide from one to the other is no click) - a click is a burst */
     {
         struct Ev { const char *what; int p, from, to; };
-        const Ev evs[] = {{"WAVE", L_OSC1 + O_SHAPE, 0, LAYER[L_OSC1 + O_SHAPE].hi}, {"DELAY IN", L_DLY1 + D_AMT, 0, 100}, {"DELAY OUT", L_DLY1 + D_AMT, 100, 0},
+        const Ev evs[] = {
+            {"DRIVE", L_DRIVE, 0, LAYER[L_DRIVE].hi}, {"DISTORTION", L_DIST, 0, LAYER[L_DIST].hi},
+            {"WAVE", L_OSC1 + O_SHAPE, 0, LAYER[L_OSC1 + O_SHAPE].hi}, {"DELAY IN", L_DLY1 + D_AMT, 0, 100}, {"DELAY OUT", L_DLY1 + D_AMT, 100, 0},
                           {"FX TYPE", L_DLY1 + D_MODE, 0, 1}, {"CUTOFF jump", L_CUTOFF, 164, 80}};
         float worst = 0.0f;
         const char *worstWhat = "";
