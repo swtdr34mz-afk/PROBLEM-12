@@ -254,6 +254,8 @@ int Engine::base(int l) const { return prog.prog[G_LAYER_MODE] == LM_SINGLE ? 0 
 /* ------------------------------------------------------------------- notes --- */
 void Engine::noteOn(int note, float vel)
 {
+    if (note >= 0 && note < 128 && vel > 0.0f && keyCount[note] < 255)
+        keyCount[note]++;
     int m = prog.prog[G_LAYER_MODE];
     if (m == LM_SPLIT)
         layerKey(note < prog.prog[G_SPLIT_POINT] ? 0 : 1, note, vel, true);
@@ -265,6 +267,15 @@ void Engine::noteOn(int note, float vel)
 }
 void Engine::noteOff(int note)
 {
+    /* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old note-off):
+       the key counted twice, the old note-off does not cut the new note */
+    if (note >= 0 && note < 128) {
+        if (keyCount[note] > 1) {
+            keyCount[note]--;
+            return;
+        }
+        keyCount[note] = 0;
+    }
     for (int l = 0; l < 2; l++)
         layerKey(l, note, 0.0f, false);
 }
@@ -599,6 +610,8 @@ void Engine::brightness(float v) { bright = clampf(v, -1.0f, 1.0f); }
 
 void Engine::allOff()
 {
+    for (auto &k : keyCount)
+        k = 0;
     for (int l = 0; l < 2; l++) {
         Layer &ly = L_[l];
         ly.nKeys = 0;

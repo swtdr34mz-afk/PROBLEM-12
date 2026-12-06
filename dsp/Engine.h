@@ -66,6 +66,7 @@ public:
     void slider(int i, float pos, float pres);   /* the touch sliders (from MIDI) */
     void brightness(float v);                    /* CC 74: -1..1 around the LPF knob, 0 none */
     void allOff();
+    int keyDown(int note) const { return note >= 0 && note < 128 ? keyCount[note] : 0; }
     void panic();
     /* the host's transport: playing, its position (quarters), its tempo; sync: follow it (else the layers' BPM) */
     void host(bool playing, double ppq, double bpm, bool sync);
@@ -209,5 +210,6 @@ private:
     void envGate(Env &e, const int16_t *P, int ei);
     void envStep(Env &e, int ei, const Voice &v, const int16_t *P, float &tgt, float &k, bool &lin, float rate);
     void distortion(Layer &ly, float *L, float *R);
+    unsigned char keyCount[128] = {};   /* how often a key is down: a DAW may start a note again before ending it */
 };
 } // namespace pt
