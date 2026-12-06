@@ -434,6 +434,24 @@ int main()
         check(sysexToPrograms(msg.data(), msg.size(), one) == 0, "SysEx: another synth's dump is not taken for a program");
     }
 
+    /* the amp envelope's RELEASE all the way up: the note still sounds a second after the key (a release cut short
+       was a bug in SUPER GEMEIN - this keeps it from coming back) */
+    {
+        Program p;
+        programInit(p);
+        p.layer[0][L_ASUS] = 127;
+        p.layer[0][L_AREL] = 127;
+        Engine e;
+        e.prepare(44100);
+        e.setProgram(p);
+        auto x = render(e, 4410 + 22050 + 44100 + 4410, {{4410, 60, 0.8f}, {4410 + 22050, 60, 0.0f}});
+        double s2 = 0;
+        for (size_t k = x.size() - 4410; k < x.size(); k++) s2 += (double)x[k] * x[k];
+        double rms = std::sqrt(s2 / 4410);
+        char what[100];
+        std::snprintf(what, sizeof what, "amp RELEASE at max: still %.4f rms a second after the key", rms);
+        check(rms > 0.001, what);
+    }
     std::printf("\n%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
