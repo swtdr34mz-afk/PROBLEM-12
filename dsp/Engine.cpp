@@ -1445,7 +1445,8 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
             float fk = 1.0f - std::exp(-2.0f * PI * minf(fc, 0.45f * sr) / sr);
             bool filt = hpMode ? fv > 0 : fv < 127;
             float dp = clampf(((float)P[dlyP(k, D_PAN)] + d[MD_D1_PAN + k] * 0.5f - 64.0f) / 64.0f, -1.0f, 1.0f);
-            float tl = minf(1.0f, 1.0f - dp) * amt * gain, tr = minf(1.0f, 1.0f + dp) * amt * gain;
+            float tl = minf(1.0f, 1.0f - dp) * gain, tr = minf(1.0f, 1.0f + dp) * gain;
+            const float kga = 1.0f - std::exp(-1.0f / (0.010f * sr));
             const int M = dlyN - 1;
             for (int i = 0; i < CH; i++) {
                 D.time += (want - D.time) * ksm;
@@ -1465,8 +1466,9 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
                 wv2 = wv2 > 1.5f || wv2 < -1.5f ? 1.5f * softT(wv2 / 1.5f) : wv2;
                 D.buf[D.w] = wv2;
                 D.w = (D.w + 1) & M;
-                Lo[i] += r * tl;
-                Ro[i] += r * tr;
+                D.ga += (amt - D.ga) * kga;
+                Lo[i] += r * tl * D.ga;
+                Ro[i] += r * tr * D.ga;
                 tailNow = maxf(tailNow, std::fabs(wv2));
             }
             D.lp = flushDn(D.lp);

@@ -101,6 +101,7 @@ private:
         int w = 0;
         float time = -1.0f;                      /* in samples, gliding */
         float lp = 0.0f, hpx = 0.0f, hpy = 0.0f;
+        float ga = 0.0f;                         /* its AMOUNT, gliding (10 ms): a jump is no click */
     };
 
     struct Voice {
