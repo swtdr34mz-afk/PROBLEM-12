@@ -129,6 +129,7 @@ class Problem12Editor : public juce::AudioProcessorEditor
 {
 public:
     explicit Problem12Editor(Problem12Processor &);
+    void placeHelp();
     void resized() override;
     bool sized = false;
 

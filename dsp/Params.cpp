@@ -163,6 +163,7 @@ const ParamDef LAYER[NLAYER] = {
     N("bpm", "BPM", 30, 250, 120),
     B("arp_latch", "Arp Auto Latch", 0),
     N("layer_vol", "Layer Volume", 0, 127, 127),
+    N("vcm", "VCM", 0, 127, 0),
 };
 static_assert(sizeof(LAYER) / sizeof(LAYER[0]) == NLAYER, "a definition for each of a layer's parameters");
 

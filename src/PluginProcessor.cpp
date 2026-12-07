@@ -78,7 +78,7 @@ void Problem12Processor::setupRemote()
                              {"aatt", "A Attack"}, {"adec", "A Decay"}, {"asus", "A Sustain"}, {"arel", "A Release"}})
         remote.addParam(a(id), label, "ENVELOPES");
     for (auto [id, label] : {std::pair{"girth", "Girth"}, {"air", "Air"}, {"hack", "Hack"}, {"decimate", "Decimation"},
-                             {"fb_amt", "Feedback"}, {"dist", "Distortion"}, {"slop", "Slop"}, {"sub", "Sub Octave"}})
+                             {"fb_amt", "Feedback"}, {"dist", "Distortion"}, {"slop", "Slop"}, {"vcm", "VCM"}, {"sub", "Sub Octave"}})
         remote.addParam(a(id), label, "CHARACTER");
     remote.addParam(a("arp_on"), "Arp", "PERFORM", K::toggle);
     remote.addParam(a("unison"), "Unison", "PERFORM", K::toggle);
