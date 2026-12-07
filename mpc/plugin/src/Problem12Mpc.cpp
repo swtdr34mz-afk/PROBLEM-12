@@ -34,11 +34,14 @@
 namespace {
 using namespace pt;
 
+/* the MPC keeps its parameters' order: a layer's parameters up to VCM (added later, on the MPC off) */
+constexpr int NL = L_VCM;
+
 enum {
     kVolume = 0,
     kA = 1,
-    kB = kA + NLAYER,
-    kLayerMode = kB + NLAYER,
+    kB = kA + NL,
+    kLayerMode = kB + NL,
     kSplitPoint,
     kVoices,
     kQuality,
@@ -46,7 +49,7 @@ enum {
     kNumParams
 };
 static_assert(kNumParams == 466, "the parameters' order is permanent");
-static_assert(sizeof(SHORT) / sizeof(SHORT[0]) == NLAYER, "a short name for each of a layer's parameters");
+static_assert(sizeof(SHORT) / sizeof(SHORT[0]) == NL, "a short name for each of a layer's parameters");
 
 const char *const NOTE12[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 
@@ -57,7 +60,7 @@ public:
     {
         addParam(mpc::floatParam("vol", "Volume", 0.0f, 1.0f, 0.7f, "", 2));
         for (int l = 0; l < 2; l++)
-            for (int p = 0; p < NLAYER; p++) {
+            for (int p = 0; p < NL; p++) {
                 const ParamDef &d = LAYER[p];
                 std::string id = std::string(l ? "b_" : "a_") + d.id, name = std::string(l ? "B " : "A ") + SHORT[p];
                 if (d.kind == K_CHOICE || d.kind == K_ONOFF) {
@@ -84,7 +87,7 @@ public:
             std::vector<float> v;
             v.push_back(0.7f);
             for (int l = 0; l < 2; l++)
-                for (int p = 0; p < NLAYER; p++)
+                for (int p = 0; p < NL; p++)
                     v.push_back((float)FACTORY[k].layer[l][p]);
             v.push_back((float)FACTORY[k].prog[G_LAYER_MODE]);
             v.push_back((float)FACTORY[k].prog[G_SPLIT_POINT]);
@@ -245,20 +248,20 @@ private:
     {
         if (!programSent) {
             for (int l = 0; l < 2; l++)
-                for (int p = 0; p < NLAYER; p++)
+                for (int p = 0; p < NL; p++)
                     cur.layer[l][p] = (int16_t)layerValue(l, p);
             cur.prog[G_LAYER_MODE] = (int16_t)mpc::clamp(getInt(kLayerMode), 0, 2);
             cur.prog[G_SPLIT_POINT] = (int16_t)mpc::clamp(getInt(kSplitPoint), 0, 127);
             engine.setProgram(cur);
             for (int l = 0; l < 2; l++)
-                for (int p = 0; p < NLAYER; p++)
+                for (int p = 0; p < NL; p++)
                     sent[l][p] = engine.program().layer[l][p];
             sentMode = cur.prog[G_LAYER_MODE];
             sentSplit = cur.prog[G_SPLIT_POINT];
             programSent = true;
         }
         for (int l = 0; l < 2; l++)
-            for (int p = 0; p < NLAYER; p++) {
+            for (int p = 0; p < NL; p++) {
                 int v = layerValue(l, p);
                 if (v != sent[l][p]) {
                     engine.setParam(l, p, v);
@@ -330,7 +333,7 @@ private:
     Program cur, staged;
     std::atomic<bool> stagedReady{false};
     int lastProgram = 0;
-    int16_t sent[2][NLAYER] = {};
+    int16_t sent[2][NL] = {};
     int sentMode = -1, sentSplit = -1;
     bool programSent = false, holdSent = false;
     float lastGain = -1.0f;
