@@ -7,8 +7,12 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+<<<<<<< HEAD
 
 ## 1.6.10
+=======
+- Tests: the click test also moves the drives and the distortion. <!-- no-announce -->
+>>>>>>> d8ec655 (The click test moves the drives and the distortion too (no click found))
 - Fix: no more clicks when a voice delay's AMOUNT jumps (a fast turn or automation, most of all turning it down): it glides over 10 ms now.
 - Tests: a click test (wave, the delay in and out, its mode, a cutoff jump while a chord sounds) and a NaN test with every parameter at random run on every build. <!-- no-announce -->
 
