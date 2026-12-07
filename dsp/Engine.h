@@ -31,6 +31,7 @@
 #include "Dsp.h"
 #include "Params.h"
 #include "Waves.h"
+#include "swtd_vcm.h"
 #include <vector>
 
 namespace pt
@@ -114,6 +115,7 @@ private:
         BlRing ring[4], subRing;
         float nRed[4] = {}, nPrev[4] = {};
         float dr[4] = {}, dt[4] = {};
+        float vcmC[4] = {}, vcmCut = 0.0f, vcmRes = 0.0f, vcmEnv = 1.0f, vcmLvl = 1.0f;   /* its VCM card */
         int drn = 0;
         Env e[4];
         float lph[4] = {}, lsh[4] = {}, lslew[4] = {}, lout[4] = {};
@@ -148,6 +150,8 @@ private:
 
     struct Layer {
         const int16_t *P = nullptr;
+        swtd_vcm_card_t vcm[MAXV * 4] = {};    /* VCM: a card per voice and oscillator */
+        int vcmAt = -1;
         float lfoPh[4] = {}, lfoSh[4] = {}, lfoShow[4] = {};
         uint32_t lfoSeed = 0x9E3779B9u;
         int8_t keys[NKEYS];

@@ -101,6 +101,8 @@ enum LayerParam {
     /* DISTORTION, UNISON, GLIDE, the wheel, the ARPEGGIATOR, the layer's volume */
     L_DIST = L_MOD_END, L_UNISON, L_UNI_MODE, L_UNI_DETUNE, L_KEY_ASSIGN, L_GLIDE, L_GLIDE_MODE, L_PB_UP, L_PB_DOWN,
     L_ARP_ON, L_ARP_MODE, L_ARP_RANGE, L_ARP_REPEAT, L_DIVIDE, L_BPM, L_ARP_LATCH, L_LAYER_VOL,
+    /* VCM: each voice card its own small character (swtd_vcm.h; 0: off) */
+    L_VCM,
     NLAYER
 };
 inline int oscP(int o, int p) { return L_OSC1 + o * OSC_N + p; }

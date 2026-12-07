@@ -1296,7 +1296,7 @@ std::vector<Panel::Tab> Panel::tabs() const
     }
     case S_CHAR:
         T("CHARACTER", G_CHAR, {layerField(L_GIRTH, "Girth"), layerField(L_AIR, "Air"), layerField(L_HACK, "Hack"), layerField(L_DECIMATE, "Decimation")});
-        T("DRIVE", G_CHAR, {layerField(L_DRIVE, "Drive"), layerField(L_DIST, "Distortion"), none, none});
+        T("DRIVE", G_CHAR, {layerField(L_DRIVE, "Drive"), layerField(L_DIST, "Distortion"), layerField(L_VCM, "VCM"), none});
         break;
     case S_LPF:
         T("FILTER", G_LPF, {layerField(L_CUTOFF, "Frequency"), layerField(L_RESO, "Resonance"), layerField(L_KEYAMT, "Key Amount"), layerField(L_POLE4, "4-Pole")});
@@ -1864,7 +1864,7 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
 {
     addAndMakeVisible(panel);
     panel.setBounds(0, 0, Problem12Panel::W, Problem12Panel::H);
-    zoom.setSections(panel.zoomSections());
+    zoom.setSections(swtd::HelpSettings::zoom() ? panel.zoomSections() : std::vector<szoom::Section>());   /* (on / off in the ?) */
     const double W = Problem12Panel::W, H = Problem12Panel::H;
     auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
     if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
@@ -1881,7 +1881,9 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     addAndMakeVisible(help);
-    help.place(0.94f, 0.032f, 0.014f);
+    help.withZoom();
+    help.onChange = [this] { zoom.setSections(swtd::HelpSettings::zoom() ? panel.zoomSections() : std::vector<szoom::Section>()); };
+    placeHelp();
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -1891,9 +1893,12 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
     });
 }
 
+/* the "?": right beside the PHONE button, the same place in every plugin */
+void Problem12Editor::placeHelp() { help.placeBesidePhone({1590.0f, 12.0f, 96.0f, 24.0f}, (float)Problem12Panel::W, (float)Problem12Panel::H); }
+
 void Problem12Editor::resized()
 {
-    help.place(0.94f, 0.032f, 0.014f);
+    placeHelp();
     float s = (float)getWidth() / (float)Problem12Panel::W;
     zoom.resized();
     if (!sized)

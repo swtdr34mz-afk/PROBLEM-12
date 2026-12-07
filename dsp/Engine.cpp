@@ -872,7 +872,7 @@ void Engine::envStep(Env &e, int ei, const Voice &v, const int16_t *P, float &tg
     static const int REP[4] = {L_FREP, L_AREP, L_ENV3 + E_REP, L_ENV3 + AUX_N + E_REP};
     const int16_t *Q = P + BASE[ei];             /* delay, attack, decay, sustain, release */
     lin = false;
-    float dt = (float)CH / sr;
+    float dt = (float)CH / sr / v.vcmEnv;   /* (VCM: this card's envelopes a shade quicker or slower) */
     if (e.st == ES_DELAY) {
         e.dly -= dt;
         if (e.dly <= 0.0f)
@@ -918,6 +918,17 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     const int16_t *P = ly.P;
     const float dt = (float)CH / sr;
     const int N = CH * os;
+    /* VCM: this voice's card (made again only when the amount changes) */
+    if (P[L_VCM] != ly.vcmAt) {
+        ly.vcmAt = P[L_VCM];
+        swtd_vcm_make(ly.vcm, MAXV, 4, swtd_vcm_seed("problem-12") + (uint32_t)v.layer, (float)P[L_VCM] / 127.0f);
+    }
+    {
+        const swtd_vcm_card_t *cd = &ly.vcm[(int)(&v - V) * 4];
+        for (int o = 0; o < 4; o++)
+            v.vcmC[o] = cd[o].cents;
+        v.vcmCut = cd[0].cutoff * 12.0f; v.vcmRes = cd[0].reso; v.vcmEnv = cd[0].env; v.vcmLvl = cd[0].level;
+    }
     const float ics = 1.0f / csr;
 
     /* the sources */
@@ -1002,7 +1013,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     for (int o = 0; o < 4; o++) {
         int shp = P[oscP(o, O_SHAPE)];
         float n = (P[oscP(o, O_KEY)] ? v.p[o] + (float)(P[oscP(o, O_PITCH)] - 36) : (float)(P[oscP(o, O_PITCH)] + 24)) +
-                  (float)P[oscP(o, O_FINE)] * 0.01f + (v.dr[o] + v.uniDet) * 0.01f + bendS + d[MD_O1_FREQ + o] +
+                  (float)P[oscP(o, O_FINE)] * 0.01f + (v.dr[o] + v.uniDet + v.vcmC[o]) * 0.01f + bendS + d[MD_O1_FREQ + o] +
                   d[MD_OALL_FREQ];
         float inc = minf(hzOf(n) * ics, 0.45f);
         float fm = clampf((float)P[oscP(o, O_FM)] + d[MD_O1_FM + o] + d[MD_OALL_FM], 0.0f, 127.0f) / 127.0f;
@@ -1037,9 +1048,9 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     float famt = (float)P[L_FENV_AMT] + d[MD_ELPF_AMT];
     famt += (famt >= 0.0f ? 1.0f : -1.0f) * v.vel * (float)P[L_FVEL];
     famt = clampf(famt, -127.0f, 127.0f);
-    tgt[S_CUT] = (float)P[L_CUTOFF] + d[MD_LPF_CUT] * (164.0f / 127.0f) + (float)P[L_KEYAMT] / 64.0f * keyS + ctl[10] * 36.0f;
+    tgt[S_CUT] = (float)P[L_CUTOFF] + d[MD_LPF_CUT] * (164.0f / 127.0f) + (float)P[L_KEYAMT] / 64.0f * keyS + ctl[10] * 36.0f + v.vcmCut;
     tgt[S_ENV] = famt / 127.0f * 144.0f;
-    tgt[S_RES] = clampf((float)P[L_RESO] + d[MD_LPF_RES], 0.0f, 127.0f) / 127.0f;
+    tgt[S_RES] = clampf((float)P[L_RESO] + d[MD_LPF_RES] + v.vcmRes * 127.0f, 0.0f, 127.0f) / 127.0f;
     tgt[S_HPF] = (float)P[L_HPF_CUT] + d[MD_HPF_CUT] + (float)P[L_HPF_KEY] / 64.0f * keyS * (127.0f / 120.0f);
     tgt[S_HRES] = clampf((float)P[L_HPF_RES] + d[MD_HPF_RES], 0.0f, 140.0f) / 127.0f;
     /* the VCA: its envelope's amount (VELOCITY adds to it), the matrix's VCA as a floor */
@@ -1049,7 +1060,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     float pgm = (float)P[L_PGM_VOL] / 127.0f * VOICE_GAIN;
     if ((v.key == K_UNI || (v.key >= K_ARP && P[L_UNISON])) && ly.uniN > 1)
         pgm *= 1.0f / std::sqrt((float)ly.uniN);
-    tgt[S_PGM] = pgm;
+    tgt[S_PGM] = pgm * v.vcmLvl;
     float pan;
     if (v.panRouted)
         pan = d[MD_PAN] / 127.0f;
