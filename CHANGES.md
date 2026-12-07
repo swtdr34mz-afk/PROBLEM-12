@@ -7,7 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-[minor]
+
+## 1.7.0
 - New: VCM (CHARACTER > DRIVE page, also on the phone): every voice gets its own small, fixed character - its oscillators a few cents off, its filter a little brighter or darker, its envelopes a shade quicker or slower - like a real instrument built from voice cards. 0 = off, so existing sounds stay as they are.
 - The ? now sits right beside PHONE, and Section zoom can be switched on or off there (off by default).
 
