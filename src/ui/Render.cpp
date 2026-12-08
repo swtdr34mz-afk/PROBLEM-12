@@ -626,8 +626,8 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                             if (zone == 3) {                               /* (the chamfer: polished bright, the room in it) */
                                 cs = chrome(nn, ax, ay);
                                 float facing = 0.5f + 0.5f * (ax * LX + ay * LY);          /* (towards the lamp: brightest) */
-                                float lift = 0.04f + 0.6f * std::pow(facing, 3.0f) + 0.2f * std::max(0.0f, ay);   /* (the front edge catches the room) */
-                                cs = { cs.x * 2.0f + lift, cs.y * 2.0f + lift, cs.z * 2.0f + lift * 1.02f };
+                                float lift = 0.02f + 0.30f * std::pow(facing, 4.0f) + 0.07f * std::max(0.0f, ay);   /* (satin, not a mirror: the lamp a soft glint on one side) */   /* (the front edge catches the room) */
+                                cs = { cs.x * 1.05f + lift, cs.y * 1.05f + lift, cs.z * 1.05f + lift * 1.02f };
                             }
                             else {
                                 /* the face: brushed round, so the lamp shows where the rings run across its way */
@@ -635,9 +635,9 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                                 float hl = std::hypot(hv.x, hv.y), tx = -ay, ty = ax;
                                 float across = hl > 1e-4f ? std::fabs(tx * hv.x + ty * hv.y) / hl : 0.0f;
                                 float bar = std::pow(jmax(0.0f, 1.0f - across), 16.0f) * (0.45f + 0.55f * (1.0f - dist / (Rp * k.rTop)));
-                                float rings = 0.70f + 0.30f * std::sin(dist / Rp * 520.0f + 5.0f * hash2((int)(dist * 0.7f), sd, 3));
-                                float v = (0.016f + 0.16f * bar + 0.045f * softbox(nn)) * rings;
-                                float lampSpot = std::pow(jmax(0.0f, dot3(nn, hv)), 90.0f) * 0.18f;
+                                float rings = 0.84f + 0.16f * std::sin(dist / Rp * 520.0f + 5.0f * hash2((int)(dist * 0.7f), sd, 3));
+                                float v = (0.014f + 0.10f * bar + 0.035f * softbox(nn)) * rings;
+                                float lampSpot = std::pow(jmax(0.0f, dot3(nn, hv)), 60.0f) * 0.08f;
                                 v += lampSpot;
                                 cs = { v * 0.97f, v * 0.985f, v * 1.0f };
                             }
@@ -756,15 +756,15 @@ void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float s
     const Point<float> c = knobTop(r, tone).translated(jdx, jdy);
     const float ang = -sweep * MathConstants<float>::pi + pos * 2.0f * sweep * MathConstants<float>::pi + jrot;
     auto p0 = c.getPointOnCircumference(rt * 0.16f, ang), p1 = c.getPointOnCircumference(rt * 0.93f, ang);
-    const float w = jmax(1.2f, d * (tone == BLACK ? 0.038f : 0.05f));
+    const float w = jmax(1.1f, d * (tone == BLACK ? 0.032f : 0.05f));
     const bool darkLine = tone == WHITE;
     /* the line printed into the top: a hair worn at its outer end (where the finger rests) */
     g.setColour(Colours::black.withAlpha(darkLine ? 0.10f : 0.30f));
     g.drawLine({ p0.translated(0.3f, 0.45f), p1.translated(0.3f, 0.45f) }, w * 1.1f);
-    Colour ink = darkLine ? Colour(0xff2a2b2f) : Colour(0xffefece4);
+    Colour ink = darkLine ? Colour(0xff2a2b2f) : Colour(0xffd9d4c8);   /* (printed paint: off-white, matte) */
     if (!darkLine) {
         float lit = 0.5f + 0.5f * std::cos(ang - std::atan2(LY, LX) - 1.5708f);
-        ink = ink.interpolatedWith(Colour(0xfffbfaf6), lit);
+        ink = ink.interpolatedWith(Colour(0xffe9e5dc), lit * 0.6f);
     }
     ColourGradient lg(ink, p0.x, p0.y, ink.withMultipliedAlpha(0.82f), p1.x, p1.y, false);
     g.setGradientFill(lg);
@@ -772,7 +772,7 @@ void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float s
     line.startNewSubPath(p0);
     line.lineTo(p1);
     g.strokePath(line, PathStrokeType(w, PathStrokeType::curved, PathStrokeType::rounded));
-    g.setColour(Colours::white.withAlpha(darkLine ? 0.10f : 0.3f));
+    g.setColour(Colours::white.withAlpha(darkLine ? 0.06f : 0.10f));
     g.drawLine({ p0.translated(-0.2f, -0.25f), p1.translated(-0.2f, -0.25f) }, w * 0.3f);
     /* the paint worn through in a few pin-holes towards its outer end (where the finger turns it), its edge a hair
      * ragged: each knob its own */
