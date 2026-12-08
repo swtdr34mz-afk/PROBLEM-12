@@ -691,6 +691,7 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         }
     }
     rvart::lampFalloff(g, metal);
+    rvart::lampReflection(g, metal, px);         /* (the studio lamp in the satin black: broken, where the coat's crowns catch it) */
     /* the end cheeks: dark anodised aluminium */
     drawMetalCheek(g, {0.0f, 0.0f, CAP, (float)H}, false, 11);
     drawMetalCheek(g, {(float)W - CAP, 0.0f, CAP, (float)H}, true, 23);
@@ -790,7 +791,6 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         if (c->isVisible())
             keep.push_back(c->getBounds().toFloat());
     rvart::wear(g, metal, px, played, keep);
-    /* (no lamp reflection streak: on the big black sheet it read as a stain) */
     /* the knobs and the buttons, rendered with their shadows on the sheet (each a little different); their lines,
      * lights and presses drawn by themselves on top */
     for (auto *c : overPage.getChildren()) {

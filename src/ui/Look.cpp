@@ -1160,21 +1160,31 @@ void drawDisplayBezel(juce::Graphics &g, juce::Rectangle<float> bezel, juce::Rec
 void drawGlass(juce::Graphics &g, juce::Rectangle<float> glass)
 {
     using namespace juce;
-    /* over the OLED: the lamp's reflection, a soft diagonal band that does not reach across */
+    /* over the display: the room in the glass. The studio lamp's soft band slanting across (it does not reach the
+     * whole way), a thinner second one beside it, the top edge a little brighter, and the lamp itself a faint hot spot
+     * near the corner; the text stays readable through all of it */
     Graphics::ScopedSaveState ss(g);
     g.reduceClipRegion(glass.toNearestInt());
-    Path band;
-    float x0 = glass.getX() + glass.getWidth() * 0.58f;
-    band.startNewSubPath(x0, glass.getY());
-    band.lineTo(x0 + glass.getWidth() * 0.22f, glass.getY());
-    band.lineTo(x0 + glass.getWidth() * 0.05f, glass.getBottom());
-    band.lineTo(x0 - glass.getWidth() * 0.12f, glass.getBottom());
-    band.closeSubPath();
-    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.055f), glass.getRight(), glass.getY(), Colours::white.withAlpha(0.0f),
-                                     x0 - glass.getWidth() * 0.1f, glass.getBottom(), false));
-    g.fillPath(band);
-    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.04f), glass.getX(), glass.getY(), Colours::transparentWhite, glass.getX(),
-                                     glass.getY() + glass.getHeight() * 0.35f, false));
+    const float w = glass.getWidth(), h = glass.getHeight();
+    auto bandAt = [&](float x0, float top, float bottomShift, float a) {
+        Path band;
+        band.startNewSubPath(x0, glass.getY());
+        band.lineTo(x0 + w * top, glass.getY());
+        band.lineTo(x0 + w * top - h * 0.55f + w * bottomShift, glass.getBottom());
+        band.lineTo(x0 - h * 0.55f + w * bottomShift, glass.getBottom());
+        band.closeSubPath();
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(a), x0, glass.getY(), Colours::white.withAlpha(0.0f), x0 - h * 0.3f, glass.getBottom(), false));
+        g.fillPath(band);
+    };
+    bandAt(glass.getX() + w * 0.56f, 0.20f, 0.0f, 0.085f);
+    bandAt(glass.getX() + w * 0.80f, 0.04f, 0.0f, 0.06f);
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.06f), glass.getX(), glass.getY(), Colours::transparentWhite, glass.getX(),
+                                     glass.getY() + h * 0.32f, false));
     g.fillRect(glass);
+    auto hot = Point<float>(glass.getRight() - w * 0.12f, glass.getY() + h * 0.08f);
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.10f), hot.x, hot.y, Colours::transparentWhite, hot.x + w * 0.16f, hot.y, true));
+    g.fillEllipse(Rectangle<float>(w * 0.34f, h * 0.24f).withCentre(hot));
+    g.setColour(Colours::white.withAlpha(0.09f));                 /* (the glass's edge catching the light) */
+    g.fillRect(glass.getX(), glass.getY(), w, 1.0f);
 }
 } // namespace p12ui
