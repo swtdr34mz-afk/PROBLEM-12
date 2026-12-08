@@ -147,8 +147,8 @@ private:
     juce::Image capImage;
 };
 
-const juce::Rectangle<float> OV_BEZEL{890.0f, 96.0f, 326.0f, 130.0f};
-const juce::Rectangle<float> OV_GLASS{904.0f, 107.0f, 298.0f, 108.0f};
+const juce::Rectangle<float> OV_BEZEL{790.0f, 96.0f, 326.0f, 130.0f};
+const juce::Rectangle<float> OV_GLASS{804.0f, 107.0f, 298.0f, 108.0f};
 } // namespace
 
 /* --------------------------------------------------------------------------------- its display --- */
@@ -239,6 +239,89 @@ private:
         return s;
     }
     Panel &panel;
+    juce::String last;
+};
+
+/* ---------------------------------------------------------------------- the four at a glance --- */
+/* beside the OSCILLATORS' and the DELAY's buttons: all four on one small display, a line each (the one chosen lit),
+ * its main settings and a bar for its level; a click on a line chooses it */
+class Glance : public juce::Component, public Panel::Live
+{
+public:
+    Glance(Panel &p, int &sel, bool delays) : panel(p), sel(sel), delays(delays) {}
+    void poll() override
+    {
+        juce::String s = signature();
+        if (s != last) {
+            last = s;
+            repaint();
+        }
+    }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        int k = juce::jlimit(0, 3, (int)(e.position.y / ((float)getHeight() / 4.0f)));
+        sel = k;
+        int p = delays ? dlyP(k, D_TIME) : oscP(k, O_SHAPE);
+        panel.touch(juce::String(delays ? "Delay " : "Oscillator ") + juce::String(k + 1),
+                    [this, p] { return panel.layerText(p, panel.proc.value(panel.layer(), p)); });
+        repaint();
+    }
+    void paint(juce::Graphics &g) override
+    {
+        using namespace juce;
+        auto r = getLocalBounds().toFloat();
+        g.setColour(col::oledBg);
+        g.fillRect(r);
+        const float rowH = r.getHeight() / 4.0f;
+        for (int k = 0; k < 4; k++) {
+            auto row = Rectangle<float>(0.0f, rowH * (float)k, r.getWidth(), rowH).reduced(5.0f, 4.0f);
+            bool on = sel == k;
+            if (on) {
+                g.setColour(col::oled.withAlpha(0.14f));
+                g.fillRoundedRectangle(row.expanded(2.0f, 1.0f), 2.0f);
+            }
+            auto ink = on ? col::oled : col::oledDim.brighter(0.3f);
+            auto line1 = row.withHeight(17.0f), line2 = row.withTrimmedTop(18.0f).withHeight(15.0f);
+            g.setColour(ink);
+            g.setFont(font(Face::label, 13.0f));
+            g.drawFittedText(main(k), line1.toNearestInt(), Justification::centredLeft, 1, 0.8f);
+            g.setFont(font(Face::title, 11.0f));
+            g.setColour(ink.withAlpha(0.85f));
+            g.drawFittedText(second(k), line2.withTrimmedRight(row.getWidth() * 0.42f).toNearestInt(), Justification::centredLeft, 1, 0.8f);
+            /* its level: a bar */
+            auto barR = line2.withTrimmedLeft(row.getWidth() * 0.6f).withSizeKeepingCentre(row.getWidth() * 0.4f, 5.0f);
+            g.setColour(col::oledDim.withAlpha(0.35f));
+            g.fillRect(barR);
+            g.setColour(ink);
+            g.fillRect(barR.withWidth(barR.getWidth() * level(k)));
+            if (k < 3) {
+                g.setColour(col::oledDim.withAlpha(0.35f));
+                g.fillRect(5.0f, rowH * (float)(k + 1), r.getWidth() - 10.0f, 1.0f);
+            }
+        }
+        drawGlass(g, r);
+    }
+
+private:
+    juce::String text(int p) const { return panel.layerText(p, panel.proc.value(panel.layer(), p)); }
+    juce::String main(int k) const { return delays ? text(dlyP(k, D_TIME)) : text(oscP(k, O_SHAPE)); }
+    juce::String second(int k) const { return delays ? "FB " + text(dlyP(k, D_FB)) : text(oscP(k, O_PITCH)); }
+    float level(int k) const
+    {
+        auto *q = panel.proc.lp(panel.layer(), delays ? dlyP(k, D_AMT) : oscP(k, O_LEVEL));
+        return q ? juce::jlimit(0.0f, 1.0f, q->getValue()) : 0.0f;
+    }
+    juce::String signature() const
+    {
+        juce::String s;
+        s << sel << ":" << panel.layer();
+        for (int k = 0; k < 4; k++)
+            s << ":" << main(k) << ":" << second(k) << ":" << (int)(level(k) * 100.0f);
+        return s;
+    }
+    Panel &panel;
+    int &sel;
+    bool delays;
     juce::String last;
 };
 
@@ -341,99 +424,100 @@ void Panel::buildOverview()
         legend(cx, cy + d * 0.5f + 7.0f, "Split Point");
     };
 
-    /* ===== the upper row ===== */
+    /* ===== the upper row (the panel 1664 x 760: REEVES's proportions) ===== */
     /* MASTER */
-    bar(56, 306, TOPBAR, "MASTER");
-    gknob(90, 110, 42, "volume", "Volume", false);
-    lknob(148, 110, 42, pk(L_DIST), "Distortion");
-    lknob(206, 110, 42, pk(L_LAYER_VOL), "Layer Vol");
-    splitKnob(264, 110, 42);
-    gknob(90, 196, 42, "transpose", "Transpose", true);
-    lknob(148, 196, 42, pk(L_UNI_DETUNE), "Uni Detune");
-    lknob(206, 196, 42, pk(L_PB_UP), "Bend Up");
-    lknob(264, 196, 42, pk(L_PB_DOWN), "Bend Down");
-    ltoggle(90, 284, pk(L_UNISON), "Unison");
-    ltoggle(148, 284, pk(L_GLIDE), "Glide");
-    btn(206, 284, [this] { proc.command(Problem12Processor::C_HOLD, proc.holdNow.load() ? 0 : 1); }, [this] { return proc.holdNow.load(); }, "Hold");
-    btn(264, 284, [this] { proc.command(Problem12Processor::C_PANIC, 0); }, [] { return false; }, "Panic", false, true);
+    bar(56, 276, TOPBAR, "MASTER");
+    gknob(88, 110, 42, "volume", "Volume", false);
+    lknob(140, 110, 42, pk(L_DIST), "Distortion");
+    lknob(192, 110, 42, pk(L_LAYER_VOL), "Layer Vol");
+    splitKnob(244, 110, 42);
+    gknob(88, 196, 42, "transpose", "Transpose", true);
+    lknob(140, 196, 42, pk(L_UNI_DETUNE), "Uni Detune");
+    lknob(192, 196, 42, pk(L_PB_UP), "Bend Up");
+    lknob(244, 196, 42, pk(L_PB_DOWN), "Bend Down");
+    ltoggle(88, 284, pk(L_UNISON), "Unison");
+    ltoggle(140, 284, pk(L_GLIDE), "Glide");
+    btn(192, 284, [this] { proc.command(Problem12Processor::C_HOLD, proc.holdNow.load() ? 0 : 1); }, [this] { return proc.holdNow.load(); }, "Hold");
+    btn(244, 284, [this] { proc.command(Problem12Processor::C_PANIC, 0); }, [] { return false; }, "Panic", false, true);
 
     /* ARPEGGIATOR */
-    bar(320, 540, TOPBAR, "ARPEGGIATOR");
-    lknob(356, 110, 42, pk(L_ARP_MODE), "Mode");
-    lknob(430, 110, 42, pk(L_ARP_RANGE), "Range");
-    lknob(504, 110, 42, pk(L_ARP_REPEAT), "Repeats");
-    lknob(356, 196, 42, pk(L_DIVIDE), "Divide");
-    lknob(430, 196, 42, pk(L_BPM), "BPM");
-    btn(504, 196, [this] { tapTempo(); touch("BPM", [this] { return layerText(L_BPM, proc.value(layer(), L_BPM)); }); }, [this] {
+    bar(286, 466, TOPBAR, "ARPEGGIATOR");
+    lknob(320, 110, 42, pk(L_ARP_MODE), "Mode");
+    lknob(376, 110, 42, pk(L_ARP_RANGE), "Range");
+    lknob(432, 110, 42, pk(L_ARP_REPEAT), "Repeats");
+    lknob(320, 196, 42, pk(L_DIVIDE), "Divide");
+    lknob(376, 196, 42, pk(L_BPM), "BPM");
+    btn(432, 196, [this] { tapTempo(); touch("BPM", [this] { return layerText(L_BPM, proc.value(layer(), L_BPM)); }); }, [this] {
         return proc.beatLed[layer()].load() && proc.value(layer(), L_ARP_ON) != 0;
     }, "Tap Tempo");
-    ltoggle(356, 284, pk(L_ARP_ON), "Arpeggiator");
-    ltoggle(430, 284, pk(L_ARP_LATCH), "Latch");
+    ltoggle(320, 284, pk(L_ARP_ON), "Arpeggiator");
+    ltoggle(376, 284, pk(L_ARP_LATCH), "Latch");
 
     /* LOW FREQUENCY OSCILLATORS: 1-4 chosen with their buttons, their LEDs moving */
-    bar(554, 864, TOPBAR, "LFO");
+    bar(476, 772, TOPBAR, "LFO");
     for (int k = 0; k < 4; k++) {
         float y = 100.0f + 52.0f * (float)k;
-        btn(594, y, [this, k] { ovLfo = k; touch("LFO " + String(k + 1), [this, k] { return layerText(lfoP(k, LF_SHAPE), proc.value(layer(), lfoP(k, LF_SHAPE))); }); },
+        btn(514, y, [this, k] { ovLfo = k; touch("LFO " + String(k + 1), [this, k] { return layerText(lfoP(k, LF_SHAPE), proc.value(layer(), lfoP(k, LF_SHAPE))); }); },
             [this, k] { return ovLfo == k; }, {});
-        print(Print::LEGEND, {560.0f, y - 7.0f, 12.0f, 14.0f}, String(k + 1), 12.0f);
+        print(Print::LEGEND, {480.0f, y - 7.0f, 12.0f, 14.0f}, String(k + 1), 12.0f);
     }
     {
         std::vector<juce::Point<float>> at;
         for (int k = 0; k < 4; k++)
-            at.push_back({628.0f, 100.0f + 52.0f * (float)k});
+            at.push_back({548.0f, 100.0f + 52.0f * (float)k});
         auto *l = add<Leds>(at, [this](int k) {
             float v = proc.lfoNow[layer()][k].load();
             return proc.value(layer(), lfoP(k, LF_AMT)) > 0 ? juce::jmax(0.0f, v) : 0.0f;
         });
-        l->setBounds(616, 84, 24, 190);
+        l->setBounds(536, 84, 24, 190);
     }
     auto lfo = [this](int which) { return std::function<int()>([this, which] { return lfoP(ovLfo, which); }); };
-    lknob(666, 110, 42, lfo(LF_FREQ), "Frequency");
-    lknob(722, 110, 42, lfo(LF_AMT), "Amount");
-    lknob(778, 110, 42, lfo(LF_SHAPE), "Shape");
-    lknob(834, 110, 42, lfo(LF_DEST), "Destination");
-    lknob(666, 196, 42, lfo(LF_PHASE), "Phase");
-    lknob(722, 196, 42, lfo(LF_SLEW), "Slew");
-    ltoggle(778, 196, lfo(LF_SYNC), "Sync");
-    ltoggle(834, 196, lfo(LF_RESET), "Key Sync");
+    lknob(590, 110, 42, lfo(LF_FREQ), "Frequency");
+    lknob(640, 110, 42, lfo(LF_AMT), "Amount");
+    lknob(690, 110, 42, lfo(LF_SHAPE), "Shape");
+    lknob(740, 110, 42, lfo(LF_DEST), "Destination");
+    lknob(590, 196, 42, lfo(LF_PHASE), "Phase");
+    lknob(640, 196, 42, lfo(LF_SLEW), "Slew");
+    ltoggle(690, 196, lfo(LF_SYNC), "Sync");
+    ltoggle(740, 196, lfo(LF_RESET), "Key Sync");
 
     /* the display, the program, the layers */
     {
         auto *d = add<OverDisplay>(*this);
         d->setBounds(OV_GLASS.toNearestInt());
     }
-    btn(920, 254, [this] { stepProgram(-1); }, [] { return false; }, "Program -");
-    btn(976, 254, [this] { stepProgram(1); }, [] { return false; }, "Program +");
-    btn(1054, 254, [this] { proc.editLayer = proc.editLayer.load() ? 0 : 1; }, [this] { return proc.editLayer.load() == 1; }, "Edit Layer B");
-    auto *sp = btn(1110, 254, [this] { proc.setProgValue(G_LAYER_MODE, proc.progValue(G_LAYER_MODE) == LM_SPLIT ? LM_SINGLE : LM_SPLIT); },
+    const float DX = OV_BEZEL.getX();
+    btn(DX + 30, 254, [this] { stepProgram(-1); }, [] { return false; }, "Program -");
+    btn(DX + 86, 254, [this] { stepProgram(1); }, [] { return false; }, "Program +");
+    btn(DX + 164, 254, [this] { proc.editLayer = proc.editLayer.load() ? 0 : 1; }, [this] { return proc.editLayer.load() == 1; }, "Edit Layer B");
+    auto *sp = btn(DX + 220, 254, [this] { proc.setProgValue(G_LAYER_MODE, proc.progValue(G_LAYER_MODE) == LM_SPLIT ? LM_SINGLE : LM_SPLIT); },
                    [this] { return proc.progValue(G_LAYER_MODE) == LM_SPLIT; }, "Split A|B");
     sp->param = [this] { return proc.pp(G_LAYER_MODE); };
-    auto *st = btn(1166, 254, [this] { proc.setProgValue(G_LAYER_MODE, proc.progValue(G_LAYER_MODE) == LM_STACK ? LM_SINGLE : LM_STACK); },
+    auto *st = btn(DX + 276, 254, [this] { proc.setProgValue(G_LAYER_MODE, proc.progValue(G_LAYER_MODE) == LM_STACK ? LM_SINGLE : LM_STACK); },
                    [this] { return proc.progValue(G_LAYER_MODE) == LM_STACK; }, "Stack A+B");
     st->param = [this] { return proc.pp(G_LAYER_MODE); };
-    gtoggle(920, 306, "voices", "12 Voices");
-    gtoggle(976, 306, "quality", "High Quality");
-    btn(1054, 306, [this] { writeDialog(); }, [] { return false; }, "Write");
-    btn(1110, 306, [this] { proc.setCompare(!proc.compare); }, [this] { return proc.compare; }, "Compare");
-    btn(1166, 306, [this] { proc.command(Problem12Processor::C_COPY_AB, 0); touch("Layers", [] { return juce::String("A copied to B"); }); },
+    gtoggle(DX + 30, 306, "voices", "12 Voices");
+    gtoggle(DX + 86, 306, "quality", "High Quality");
+    btn(DX + 164, 306, [this] { writeDialog(); }, [] { return false; }, "Write");
+    btn(DX + 220, 306, [this] { proc.setCompare(!proc.compare); }, [this] { return proc.compare; }, "Compare");
+    btn(DX + 276, 306, [this] { proc.command(Problem12Processor::C_COPY_AB, 0); touch("Layers", [] { return juce::String("A copied to B"); }); },
         [] { return false; }, "Copy A > B");
 
     /* MODULATION: sixteen slots, one shown (its LED lit; the others glow when they do something) */
-    bar(1242, 1462, TOPBAR, "MODULATION");
+    bar(1132, 1328, TOPBAR, "MODULATION");
     {
         std::vector<juce::Point<float>> at;
         for (int i = 0; i < 16; i++)
-            at.push_back({1268.0f + 24.0f * (float)(i % 8), i < 8 ? 82.0f : 102.0f});
+            at.push_back({1158.0f + 22.0f * (float)(i % 8), i < 8 ? 82.0f : 102.0f});
         auto *l = add<Leds>(at, [this](int i) {
             if (i == modSlot)
                 return 1.0f;
             bool used = proc.value(layer(), modP(i, M_SRC)) != 0 && proc.value(layer(), modP(i, M_DST)) != 0 && proc.value(layer(), modP(i, M_AMT)) != 0;
             return used ? 0.3f : 0.0f;
         });
-        l->setBounds(1256, 72, 192, 42);
-        print(Print::LEGEND, {1244.0f, 75.0f, 14.0f, 14.0f}, "1", 10.0f);
-        print(Print::LEGEND, {1244.0f, 95.0f, 14.0f, 14.0f}, "9", 10.0f);
+        l->setBounds(1146, 72, 178, 42);
+        print(Print::LEGEND, {1134.0f, 75.0f, 14.0f, 14.0f}, "1", 10.0f);
+        print(Print::LEGEND, {1134.0f, 95.0f, 14.0f, 14.0f}, "9", 10.0f);
     }
     {
         auto *k = add<Knob>([this](int d) {
@@ -444,124 +528,133 @@ void Panel::buildOverview()
                        + layerText(modP(s, M_DST), proc.value(layer(), modP(s, M_DST)));
             });
         }, [] { return (juce::RangedAudioParameter *)nullptr; }, seed++ * 7 + 3);
-        k->setBounds(Rectangle<float>(42.0f, 42.0f).withCentre({1282.0f, 150.0f}).toNearestInt());
-        legend(1282, 178, "Slot");
+        k->setBounds(Rectangle<float>(42.0f, 42.0f).withCentre({1168.0f, 150.0f}).toNearestInt());
+        legend(1168, 178, "Slot");
     }
     auto mod = [this](int which) { return std::function<int()>([this, which] { return modP(modSlot, which); }); };
-    lknob(1352, 150, 42, mod(M_SRC), "Source");
-    lknob(1422, 150, 42, mod(M_DST), "Destination");
-    lknob(1352, 244, 50, mod(M_AMT), "Amount");
+    lknob(1232, 150, 42, mod(M_SRC), "Source");
+    lknob(1294, 150, 42, mod(M_DST), "Destination");
+    lknob(1232, 244, 50, mod(M_AMT), "Amount");
 
     /* AUXILIARY ENVELOPES: 3 and 4 */
-    bar(1476, 1784, TOPBAR, "ENVELOPES 3 + 4");
+    bar(1338, 1608, TOPBAR, "ENVELOPES 3 + 4");
     for (int e = 0; e < 2; e++)
-        btn(1512, 98.0f + 52.0f * (float)e, [this, e] { ovEnv = e; touch("Envelope " + String(e + 3), [this, e] { return layerText(envP(e, E_DEST), proc.value(layer(), envP(e, E_DEST))); }); },
+        btn(1372, 98.0f + 52.0f * (float)e, [this, e] { ovEnv = e; touch("Envelope " + String(e + 3), [this, e] { return layerText(envP(e, E_DEST), proc.value(layer(), envP(e, E_DEST))); }); },
             [this, e] { return ovEnv == e; }, "Envelope " + String(e + 3));
     auto env = [this](int which) { return std::function<int()>([this, which] { return envP(ovEnv, which); }); };
-    ltoggle(1512, 250, env(E_REP), "Repeat");
-    lknob(1590, 100, 40, env(E_DEST), "Destination");
-    lknob(1664, 100, 40, env(E_AMT), "Amount");
-    lknob(1738, 100, 40, env(E_VEL), "Velocity");
+    ltoggle(1372, 250, env(E_REP), "Repeat");
+    lknob(1456, 100, 40, env(E_DEST), "Destination");
+    lknob(1518, 100, 40, env(E_AMT), "Amount");
+    lknob(1580, 100, 40, env(E_VEL), "Velocity");
     {
         const int stg[5] = {E_DEL, E_ATT, E_DEC, E_SUS, E_REL};
         const char *nm[5] = {"Delay", "Attack", "Decay", "Sustain", "Release"};
         for (int i = 0; i < 5; i++)
-            fader(1580.0f + 46.0f * (float)i, 148.0f, 154.0f, env(stg[i]), nm[i]);
+            fader(1436.0f + 38.0f * (float)i, 148.0f, 154.0f, env(stg[i]), nm[i]);
     }
 
     /* ===== the lower row =====
-     * laid out on one grid: the oscillators' and the delays' four rows share their heights (412 ... 604, 64 apart), a
-     * hairline under both at 640, under it the oscillators' common knobs and, under the delays, the maker's tag; the
-     * sections between them centred in their frames, CHARACTER and FEEDBACK one column */
-    const float ROW0 = 412.0f, ROWP = 64.0f, HEAD = 372.0f, HAIR = 640.0f;
-
-    /* OSCILLATORS: all four, a row each */
-    bar(56, 684, LOWBAR, "OSCILLATORS");
-    {
-        const float X[12] = {114, 163, 212, 261, 310, 359, 408, 457, 506, 555, 600, 646};
-        const char *H[12] = {"Shape", "Wave L", "Wave R", "Pitch", "Fine", "Shape Mod", "Level", "FM", "AM", "Glide", "Sync", "Key"};
-        const int PRM[10] = {O_SHAPE, O_WAVEL, O_WAVER, O_PITCH, O_FINE, O_SHMOD, O_LEVEL, O_FM, O_AM, O_GLIDE};
-        for (int c = 0; c < 12; c++)
-            header(X[c], HEAD, H[c]);
-        for (int o = 0; o < 4; o++) {
-            float y = ROW0 + ROWP * (float)o;
-            print(Print::LEGEND, {74.0f, y - 8.0f, 16.0f, 16.0f}, String(o + 1), 13.0f);
-            for (int c = 0; c < 10; c++)
-                lknob(X[c], y, 34, pk(oscP(o, PRM[c])), {});
-            ltoggle(X[10], y, pk(oscP(o, O_SYNC)), {}, true);
-            ltoggle(X[11], y, pk(oscP(o, O_KEY)), {}, true);
+     * OSCILLATORS and DELAY as the LFOs: four buttons choose one, its knobs shown once; beside the buttons a small
+     * display shows all four at a glance (a click on a line chooses it too). Their knob rows share their heights with
+     * the sections between them; a hairline under both at 640, under it the oscillators' common knobs and the tag */
+    const float R1 = 412.0f, R2 = 498.0f, R3 = 572.0f, HAIR = 640.0f;
+    auto chooser = [&](float x0, int &sel, bool delays) {
+        for (int k = 0; k < 4; k++) {
+            float y = 410.0f + 52.0f * (float)k;
+            btn(x0 + 44.0f, y, [this, &sel, k, delays] {
+                sel = k;
+                int p = delays ? dlyP(k, D_TIME) : oscP(k, O_SHAPE);
+                touch(String(delays ? "Delay " : "Oscillator ") + String(k + 1), [this, p] { return layerText(p, proc.value(layer(), p)); });
+            }, [&sel, k] { return sel == k; }, {});
+            print(Print::LEGEND, {x0 + 6.0f, y - 7.0f, 12.0f, 14.0f}, String(k + 1), 12.0f);
         }
-        print(Print::BAR, {74.0f, HAIR, 592.0f, 1.0f}, {}, 0.0f);   /* (a hairline under the rows) */
+        auto *gl = add<Glance>(*this, sel, delays);
+        gl->setBounds(Rectangle<float>(x0 + 76.0f, 386.0f, delays ? 112.0f : 128.0f, 204.0f).toNearestInt());
+    };
+
+    /* OSCILLATORS: one of four shown */
+    bar(56, 526, LOWBAR, "OSCILLATORS");
+    chooser(56, ovOsc, false);
+    {
+        auto osc = [this](int which) { return std::function<int()>([this, which] { return oscP(ovOsc, which); }); };
+        const float X[5] = {292, 346, 400, 454, 508};
+        const int P1[5] = {O_SHAPE, O_WAVEL, O_WAVER, O_PITCH, O_FINE};
+        const char *N1[5] = {"Shape", "Wave L", "Wave R", "Pitch", "Fine"};
+        const int P2[5] = {O_LEVEL, O_SHMOD, O_FM, O_AM, O_GLIDE};
+        const char *N2[5] = {"Level", "Shape Mod", "FM", "AM", "Glide"};
+        for (int c = 0; c < 5; c++) {
+            lknob(X[c], R1, 40, osc(P1[c]), N1[c]);
+            lknob(X[c], R2, 40, osc(P2[c]), N2[c]);
+        }
+        ltoggle(X[0], R3, osc(O_SYNC), "Sync");
+        ltoggle(X[1], R3, osc(O_KEY), "Key");
+        print(Print::BAR, {74.0f, HAIR, 438.0f, 1.0f}, {}, 0.0f);   /* (a hairline over the common knobs) */
         const int CP[6] = {L_SUB, L_SLOP, L_FM_MODE, L_GLIDE_MODE, L_KEY_ASSIGN, L_UNI_MODE};
         const char *CN[6] = {"Sub Octave", "Slop", "FM Mode", "Glide Mode", "Key Assign", "Unison Mode"};
-        for (int i = 0; i < 6; i++)                 /* (spread under the rows, centred on them) */
-            lknob(145.0f + 90.0f * (float)i, 690.0f, 36, pk(CP[i]), CN[i]);
+        for (int i = 0; i < 6; i++)
+            lknob(94.0f + 80.0f * (float)i, 690.0f, 36, pk(CP[i]), CN[i]);
     }
 
     /* CHARACTER over FEEDBACK: one column */
-    bar(694, 814, LOWBAR, "CHARACTER", 600.0f);
-    lknob(727, 408, 40, pk(L_GIRTH), "Girth");
-    lknob(781, 408, 40, pk(L_AIR), "Air");
-    lknob(727, 480, 40, pk(L_HACK), "Hack");
-    lknob(781, 480, 40, pk(L_DECIMATE), "Decimation");
-    lknob(754, 552, 40, pk(L_DRIVE), "Drive");
-    bar(694, 814, 604.0f, "FEEDBACK");
-    lknob(727, 668, 40, pk(L_FB_AMT), "Amount");
-    lknob(781, 668, 40, pk(L_FB_TUNE), "Tuning");
+    bar(536, 656, LOWBAR, "CHARACTER", 600.0f);
+    lknob(569, 408, 40, pk(L_GIRTH), "Girth");
+    lknob(623, 408, 40, pk(L_AIR), "Air");
+    lknob(569, 480, 40, pk(L_HACK), "Hack");
+    lknob(623, 480, 40, pk(L_DECIMATE), "Decimation");
+    lknob(596, 552, 40, pk(L_DRIVE), "Drive");
+    bar(536, 656, 604.0f, "FEEDBACK");
+    lknob(569, 668, 40, pk(L_FB_AMT), "Amount");
+    lknob(623, 668, 40, pk(L_FB_TUNE), "Tuning");
 
     /* LOW-PASS FILTER */
-    bar(824, 1046, LOWBAR, "LOW-PASS FILTER");
-    lknob(866, 402, 54, pk(L_CUTOFF), "Frequency");
-    lknob(944, 402, 44, pk(L_RESO), "Resonance");
-    lknob(1010, 402, 38, pk(L_KEYAMT), "Key Amount");
-    lknob(866, 478, 42, pk(L_FENV_AMT), "Env Amount");
-    lknob(932, 478, 42, pk(L_FVEL), "Velocity");
-    ltoggle(984, 478, pk(L_POLE4), "4 Pole", true);
-    ltoggle(1020, 478, pk(L_FREP), "Repeat", true);
+    bar(666, 888, LOWBAR, "LOW-PASS FILTER");
+    lknob(708, 402, 54, pk(L_CUTOFF), "Frequency");
+    lknob(786, 402, 44, pk(L_RESO), "Resonance");
+    lknob(852, 402, 38, pk(L_KEYAMT), "Key Amount");
+    lknob(708, 478, 42, pk(L_FENV_AMT), "Env Amount");
+    lknob(774, 478, 42, pk(L_FVEL), "Velocity");
+    ltoggle(826, 478, pk(L_POLE4), "4 Pole", true);
+    ltoggle(862, 478, pk(L_FREP), "Repeat", true);
     {
         const int stg[5] = {L_FDEL, L_FATT, L_FDEC, L_FSUS, L_FREL};
         const char *nm[5] = {"Delay", "Attack", "Decay", "Sustain", "Release"};
         for (int i = 0; i < 5; i++)
-            fader(851.0f + 42.0f * (float)i, 520.0f, 186.0f, pk(stg[i]), nm[i]);
+            fader(693.0f + 42.0f * (float)i, 520.0f, 186.0f, pk(stg[i]), nm[i]);
     }
 
     /* HIGH-PASS FILTER */
-    bar(1056, 1146, LOWBAR, "HIGH-PASS");
-    lknob(1101, 412, 44, pk(L_HPF_CUT), "Frequency");
-    lknob(1101, 494, 44, pk(L_HPF_RES), "Resonance");
-    lknob(1101, 576, 40, pk(L_HPF_KEY), "Key Amount");
+    bar(898, 988, LOWBAR, "HIGH-PASS");
+    lknob(943, 412, 44, pk(L_HPF_CUT), "Frequency");
+    lknob(943, 494, 44, pk(L_HPF_RES), "Resonance");
+    lknob(943, 576, 40, pk(L_HPF_KEY), "Key Amount");
 
     /* AMPLIFIER */
-    bar(1156, 1376, LOWBAR, "AMPLIFIER");
-    lknob(1188, 402, 38, pk(L_AENV_AMT), "Env Amount");
-    lknob(1240, 402, 38, pk(L_AVEL), "Velocity");
-    lknob(1292, 402, 38, pk(L_PAN_SPREAD), "Pan Spread");
-    lknob(1344, 402, 38, pk(L_PGM_VOL), "Volume");
-    ltoggle(1344, 478, pk(L_AREP), "Repeat", true);
+    bar(998, 1218, LOWBAR, "AMPLIFIER");
+    lknob(1030, 402, 38, pk(L_AENV_AMT), "Env Amount");
+    lknob(1082, 402, 38, pk(L_AVEL), "Velocity");
+    lknob(1134, 402, 38, pk(L_PAN_SPREAD), "Pan Spread");
+    lknob(1186, 402, 38, pk(L_PGM_VOL), "Volume");
+    ltoggle(1186, 478, pk(L_AREP), "Repeat", true);
     {
         const int stg[5] = {L_ADEL, L_AATT, L_ADEC, L_ASUS, L_AREL};
         const char *nm[5] = {"Delay", "Attack", "Decay", "Sustain", "Release"};
         for (int i = 0; i < 5; i++)
-            fader(1182.0f + 42.0f * (float)i, 520.0f, 186.0f, pk(stg[i]), nm[i]);
+            fader(1024.0f + 42.0f * (float)i, 520.0f, 186.0f, pk(stg[i]), nm[i]);
     }
 
-    /* DELAY: all four, a row each (HP: its filter a high-pass, else a low-pass), on the oscillators' rows */
-    bar(1386, 1784, LOWBAR, "DELAY");
+    /* DELAY: one of four shown (HP: its filter a high-pass, else a low-pass) */
+    bar(1228, 1608, LOWBAR, "DELAY");
+    chooser(1228, ovDly, true);
     {
-        const float X[7] = {1448, 1498, 1548, 1598, 1648, 1698, 1744};
-        const char *H[7] = {"Time", "Amount", "Feedback", "Filter", "Pan", "Sync", "HP"};
-        const int PRM[5] = {D_TIME, D_AMT, D_FB, D_FILT, D_PAN};
-        for (int c = 0; c < 7; c++)
-            header(X[c], HEAD, H[c]);
-        for (int d = 0; d < 4; d++) {
-            float y = ROW0 + ROWP * (float)d;
-            print(Print::LEGEND, {1408.0f, y - 8.0f, 16.0f, 16.0f}, String(d + 1), 13.0f);
-            for (int c = 0; c < 5; c++)
-                lknob(X[c], y, 34, pk(dlyP(d, PRM[c])), {});
-            ltoggle(X[5], y, pk(dlyP(d, D_SYNC)), {}, true);
-            ltoggle(X[6], y, pk(dlyP(d, D_MODE)), {}, true);
-        }
-        print(Print::BAR, {1408.0f, HAIR, 352.0f, 1.0f}, {}, 0.0f);   /* (the same hairline; the tag under it) */
+        auto dly = [this](int which) { return std::function<int()>([this, which] { return dlyP(ovDly, which); }); };
+        lknob(1468, R1, 40, dly(D_TIME), "Time");
+        lknob(1524, R1, 40, dly(D_AMT), "Amount");
+        lknob(1580, R1, 40, dly(D_FB), "Feedback");
+        lknob(1468, R2, 40, dly(D_FILT), "Filter");
+        lknob(1524, R2, 40, dly(D_PAN), "Pan");
+        ltoggle(1468, R3, dly(D_SYNC), "Sync");
+        ltoggle(1524, R3, dly(D_MODE), "HP");
+        print(Print::BAR, {1246.0f, HAIR, 354.0f, 1.0f}, {}, 0.0f);   /* (the same hairline; the tag under it) */
     }
 }
 
@@ -633,6 +726,9 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
     szoom::record({OV_BEZEL.getX() - 14.0f, 44.0f, OV_BEZEL.getWidth() + 28.0f, 300.0f},
                   {OV_BEZEL.getCentreX() - 110.0f, 52.0f, 220.0f, 36.0f});
     drawDisplayBezel(g, OV_BEZEL, OV_GLASS);
+    for (auto *c : overPage.getChildren())       /* (the small displays beside the oscillators' and delays' buttons) */
+        if (dynamic_cast<Glance *>(c) != nullptr)
+            drawDisplayBezel(g, c->getBounds().toFloat().expanded(7.0f, 6.0f), c->getBounds().toFloat());
 
     for (auto &p : ovPrint) {
         switch (p.kind) {
@@ -681,14 +777,14 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         }
         }
     }
-    drawTag(g, Rectangle<float>(160.0f, 46.0f).withCentre({1585.0f, 694.0f}));   /* (centred under the delays' hairline) */
+    drawTag(g, Rectangle<float>(160.0f, 46.0f).withCentre({1418.0f, 694.0f}));   /* (centred under the delays' hairline) */
     g.setColour(col::legend);                    /* LIGHT and GRAPHICS HQ (their buttons in the top strip) */
     g.setFont(font(Face::title, 10.5f));
-    g.drawText("LIGHT", Rectangle<float>(1430.0f - 40.0f, 25.0f, 80.0f, 14.0f), Justification::centred, false);
-    g.drawText("GRAPHICS HQ", Rectangle<float>(1510.0f - 45.0f, 25.0f, 90.0f, 14.0f), Justification::centred, false);
+    g.drawText("LIGHT", Rectangle<float>(1306.0f - 40.0f, 25.0f, 80.0f, 14.0f), Justification::centred, false);
+    g.drawText("GRAPHICS HQ", Rectangle<float>(1386.0f - 45.0f, 25.0f, 90.0f, 14.0f), Justification::centred, false);
 
     /* a few years of use (worn round the knobs played most), and the lamp's reflection here and there */
-    std::vector<Point<float>> played{{816, 402}, {90, 110}, {1352, 244}, {666, 110}, {882, 402}, {1426, 404}, {356, 110}};
+    std::vector<Point<float>> played{{708, 402}, {88, 110}, {1232, 244}, {590, 110}, {292, 412}, {1468, 412}, {320, 110}};
     std::vector<Rectangle<float>> keep{OV_BEZEL, OV_BEZEL.withY(44.0f).withHeight(50.0f)};
     for (auto *c : overPage.getChildren())
         if (c->isVisible())

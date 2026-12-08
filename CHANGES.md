@@ -1,6 +1,7 @@
 # PROBLEM 12 – changes
 
 The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
+- [minor] A tidier panel in the proportions of REEVES: the oscillators and the delays are chosen with four buttons each, like the LFOs, and a small display beside them shows all four at a glance
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
