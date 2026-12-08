@@ -2,7 +2,7 @@
 
 The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
 - Finer knobs and a more lived-in panel: every knob and button worn its own way, fine dust and lint between the parts, the studio lamp's reflection in the black and in the displays' glass
-- [minor] A tidier panel in the proportions of REEVES: the oscillators and the delays are chosen with four buttons each, like the LFOs, and a small display beside them shows all four at a glance
+- [minor] A tidier panel the oscillators and the delays are chosen with four buttons each, like the LFOs, and a small display beside them shows all four at a glance
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
