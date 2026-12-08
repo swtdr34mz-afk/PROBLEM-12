@@ -33,6 +33,9 @@ struct Light { float u = -0.36f, v = -0.45f, warm = 0.08f, hard = 0.55f, room = 
 void setLight(const Light &l);
 const Light &light();
 bool sameLight(const Light &a, const Light &b);
+/* a button cap a hair crooked in its hole (turned up to a degree or so, off by under a pixel; from its seed): the
+ * same for its rendered body and its light drawn on top */
+juce::AffineTransform buttonSkew(int seed, juce::Point<float> centre);
 void lightVector(float &x, float &y, float &z);
 Light scene(int i);
 const char *sceneName(int i);

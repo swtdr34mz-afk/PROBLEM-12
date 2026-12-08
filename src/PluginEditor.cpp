@@ -233,6 +233,8 @@ public:
     void paint(juce::Graphics &g) override
     {
         /* its body is rendered with the panel; here only what changes: lit red, pressed, under the mouse */
+        juce::Graphics::ScopedSaveState ss(g);       /* (crooked as its body: the same skew, here in its own frame) */
+        g.addTransform(rvart::buttonSkew(seed, cap().getCentre()));
         drawButtonLight(g, cap(), lit, down, isMouseOver());
     }
     juce::Rectangle<float> cap() const { return juce::Rectangle<float>(faceW, faceH).withCentre(getLocalBounds().toFloat().getCentre()); }

@@ -168,6 +168,12 @@ static float renderScale(juce::Graphics &g)
     float s = juce::jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     return juce::jmin(4.0f, std::ceil(s * 4.0f - 0.05f) / 4.0f);
 }
+juce::AffineTransform buttonSkew(int seed, juce::Point<float> centre)
+{
+    juce::Random j(seed * 613 + 17);
+    float rot = (j.nextFloat() - 0.5f) * 0.035f, dx = (j.nextFloat() - 0.5f) * 1.4f, dy = (j.nextFloat() - 0.5f) * 1.0f;
+    return juce::AffineTransform::rotation(rot, centre.x, centre.y).translated(dx, dy);
+}
 bool sameLight(const Light &a, const Light &b)
 {
     return a.u == b.u && a.v == b.v && a.warm == b.warm && a.hard == b.hard && a.room == b.room && a.vignette == b.vignette;
@@ -498,8 +504,8 @@ constexpr float KNOB_TALL = 1.05f;   /* (the Rev2's knob: about as tall as it is
 static void knobJitter(int seed, float d, float &dx, float &dy, float &sz, float &rot)
 {
     juce::Random j(seed * 977 + 3);
-    dx = (j.nextFloat() - 0.5f) * d * 0.03f;
-    dy = (j.nextFloat() - 0.5f) * d * 0.03f;
+    dx = (j.nextFloat() - 0.5f) * d * 0.045f;
+    dy = (j.nextFloat() - 0.5f) * d * 0.045f;
     sz = 1.0f + (j.nextFloat() - 0.5f) * 0.035f;
     rot = (j.nextFloat() - 0.5f) * 0.05f;
 }
@@ -794,6 +800,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
     using namespace juce;
     const bool hq = isHQ();
     const int NS = hq ? 4 : (g.getInternalContext().getPhysicalPixelScaleFactor() >= 1.5f ? 1 : 2);
+    const int skewSeed = seed;
     if (!hq) seed = seed % 8;
     const float sc = renderScale(g);
     const float m = 6.0f;
@@ -881,6 +888,8 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
         it = made.emplace(key, img).first;
     }
     g.setOpacity(1.0f);
+    Graphics::ScopedSaveState ss(g);
+    g.addTransform(buttonSkew(skewSeed, r.getCentre()));
     g.drawImage(it->second, r.expanded(m), RectanglePlacement::stretchToFit);
 }
 
