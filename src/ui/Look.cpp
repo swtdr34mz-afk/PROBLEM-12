@@ -1186,5 +1186,31 @@ void drawGlass(juce::Graphics &g, juce::Rectangle<float> glass)
     g.fillEllipse(Rectangle<float>(w * 0.34f, h * 0.24f).withCentre(hot));
     g.setColour(Colours::white.withAlpha(0.09f));                 /* (the glass's edge catching the light) */
     g.fillRect(glass.getX(), glass.getY(), w, 1.0f);
+    /* lived with: dust on the glass (more along the bottom edge, where it settles), a hazy finger smudge, a wiped arc */
+    Random rnd((int)(glass.getX() * 7.0f + glass.getY() * 13.0f));
+    const int n = (int)(w * h * 0.006f);
+    for (int i = 0; i < n; i++) {
+        float u = rnd.nextFloat(), v = rnd.nextFloat();
+        if (rnd.nextFloat() < 0.4f) v = 1.0f - rnd.nextFloat() * rnd.nextFloat() * 0.15f;
+        float sz = 0.6f + 1.6f * rnd.nextFloat() * rnd.nextFloat();
+        g.setColour(Colour(0xffe8e2d4).withAlpha(0.10f + 0.28f * rnd.nextFloat() * rnd.nextFloat()));
+        g.fillEllipse(glass.getX() + u * w, glass.getY() + v * h, sz, sz * (0.6f + 0.6f * rnd.nextFloat()));
+    }
+    for (int f = 0; f < 2; f++) {
+        auto c = Point<float>(glass.getX() + w * (0.15f + 0.7f * rnd.nextFloat()), glass.getY() + h * (0.25f + 0.6f * rnd.nextFloat()));
+        float rx = jmin(w, h) * (0.10f + 0.05f * rnd.nextFloat()), ry = rx * 1.3f;
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.035f), c.x, c.y, Colours::transparentWhite, c.x + rx, c.y, true));
+        g.fillEllipse(Rectangle<float>(rx * 2.0f, ry * 2.0f).withCentre(c));
+        g.setColour(Colours::white.withAlpha(0.025f));                /* (its ridges, barely) */
+        for (int k = 1; k < 6; k++)
+            g.drawEllipse(Rectangle<float>(rx * 0.32f * k, ry * 0.32f * k).withCentre(c), 0.5f);
+    }
+    {
+        Path arc;                                                  /* (a cloth's wipe: a faint clean arc through the dust) */
+        auto c = Point<float>(glass.getX() + w * 0.3f, glass.getBottom() + h * 0.6f);
+        arc.addCentredArc(c.x, c.y, w * 0.55f, h * 1.1f, 0.0f, -0.9f, 0.5f, true);
+        g.setColour(Colours::white.withAlpha(0.03f));
+        g.strokePath(arc, PathStrokeType(h * 0.12f));
+    }
 }
 } // namespace p12ui
