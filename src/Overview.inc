@@ -691,7 +691,22 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         }
     }
     rvart::lampFalloff(g, metal);
-    rvart::lampReflection(g, metal, px);         /* (the studio lamp in the satin black: broken, where the coat's crowns catch it) */
+    {
+        /* the studio's light falling on the sheet, as a product shot would light it: one large soft key from above on
+         * the lamp's side, a broad, even lift that fades over the whole width (no streak, no glitter), and the room's
+         * fill a touch cooler from the other side */
+        const auto &L = rvart::light();
+        const Point<float> key(metal.getCentreX() + L.u * metal.getWidth() * 0.35f, metal.getY() - metal.getHeight() * 0.55f);
+        ColourGradient k(Colour(0xfffff4e6).withAlpha(0.065f), key.x, key.y, Colour(0xfffff4e6).withAlpha(0.0f), key.x + metal.getWidth() * 0.85f, key.y, true);
+        k.addColour(0.45, Colour(0xfffff4e6).withAlpha(0.035f));
+        k.addColour(0.75, Colour(0xfffff4e6).withAlpha(0.012f));
+        g.setGradientFill(k);
+        g.fillRect(metal);
+        const Point<float> fill(metal.getCentreX() - L.u * metal.getWidth() * 0.45f, metal.getBottom() + metal.getHeight() * 0.3f);
+        ColourGradient f(Colour(0xffdfe8ff).withAlpha(0.018f), fill.x, fill.y, Colour(0xffdfe8ff).withAlpha(0.0f), fill.x + metal.getWidth() * 0.6f, fill.y, true);
+        g.setGradientFill(f);
+        g.fillRect(metal);
+    }
     /* the end cheeks: dark anodised aluminium */
     drawMetalCheek(g, {0.0f, 0.0f, CAP, (float)H}, false, 11);
     drawMetalCheek(g, {(float)W - CAP, 0.0f, CAP, (float)H}, true, 23);
