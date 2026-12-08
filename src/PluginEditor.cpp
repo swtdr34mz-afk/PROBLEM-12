@@ -1145,7 +1145,7 @@ Panel::Problem12Panel(Problem12Processor &p) : proc(p)
         auto *lb = add<Btn>([this] { openLight(); }, [] { return false; }, 9001);
         lb->faceW = 30.0f;
         lb->faceH = 15.0f;
-        lb->setBounds(juce::Rectangle<float>(66.0f, 26.0f).withCentre({1306.0f, 17.0f}).toNearestInt());
+        lb->setBounds(juce::Rectangle<float>(66.0f, 26.0f).withCentre({1362.0f, 17.0f}).toNearestInt());
         lb->label = "LIGHT";
         lightButton = lb;
         auto *gb = add<Btn>([this] {
@@ -1157,7 +1157,7 @@ Panel::Problem12Panel(Problem12Processor &p) : proc(p)
         }, [] { return rvart::isHQ(); }, 9002);
         gb->faceW = 30.0f;
         gb->faceH = 15.0f;
-        gb->setBounds(juce::Rectangle<float>(66.0f, 26.0f).withCentre({1386.0f, 17.0f}).toNearestInt());
+        gb->setBounds(juce::Rectangle<float>(66.0f, 26.0f).withCentre({1442.0f, 17.0f}).toNearestInt());
         gb->label = "GRAPHICS HQ";
     }
     target = nullptr;
@@ -1756,7 +1756,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
 void Panel::placePhone()
 {
     if (phone != nullptr)
-        phone->setBounds(1466, 12, 96, 24);
+        phone->setBounds(1522, 12, 96, 24);
 }
 
 void Panel::touch(const juce::String &name, std::function<juce::String()> value)
@@ -1896,7 +1896,7 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
 }
 
 /* the "?": right beside the PHONE button, the same place in every plugin */
-void Problem12Editor::placeHelp() { help.placeBesidePhone({1466.0f, 12.0f, 96.0f, 24.0f}, (float)Problem12Panel::W, (float)Problem12Panel::H); }
+void Problem12Editor::placeHelp() { help.placeBesidePhone({1522.0f, 12.0f, 96.0f, 24.0f}, (float)Problem12Panel::W, (float)Problem12Panel::H); }
 
 void Problem12Editor::resized()
 {

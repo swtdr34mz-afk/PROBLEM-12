@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
-/* The editor: PROBLEM 12's own panel, drawn at 1664 x 760 and scaled to the window (drag the corner). Every parameter
+/* The editor: PROBLEM 12's own panel, drawn at 1720 x 760 and scaled to the window (drag the corner). Every parameter
  * that shapes a sound on a knob or a fader of its own: all four oscillators and delays as rows, the three envelopes'
  * stages on faders, the LFO, ENVELOPE 3/4 and the mod slot chosen with buttons (or the SLOT knob). The display shows
  * the program and what was touched last, with its value; a click on the program's name opens the programs, a click
@@ -20,7 +20,7 @@
 class Problem12Panel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 1664, H = 760;
+    static constexpr int W = 1720, H = 760;
     explicit Problem12Panel(Problem12Processor &);
     std::unique_ptr<juce::Component> phone;      /* PHONE: the phone remote's QR code (both views) */
     void placePhone();
