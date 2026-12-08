@@ -1160,21 +1160,91 @@ void drawDisplayBezel(juce::Graphics &g, juce::Rectangle<float> bezel, juce::Rec
 void drawGlass(juce::Graphics &g, juce::Rectangle<float> glass)
 {
     using namespace juce;
-    /* over the OLED: the lamp's reflection, a soft diagonal band that does not reach across */
+    /* over the display: the room in the glass. The studio lamp's band slanting across, soft at its edges and fading
+     * along its length (a reflection, not a stripe), a fainter one beside it, the top edge a little brighter and the
+     * lamp itself a faint glow near the corner; the text stays readable through all of it */
     Graphics::ScopedSaveState ss(g);
     g.reduceClipRegion(glass.toNearestInt());
-    Path band;
-    float x0 = glass.getX() + glass.getWidth() * 0.58f;
-    band.startNewSubPath(x0, glass.getY());
-    band.lineTo(x0 + glass.getWidth() * 0.22f, glass.getY());
-    band.lineTo(x0 + glass.getWidth() * 0.05f, glass.getBottom());
-    band.lineTo(x0 - glass.getWidth() * 0.12f, glass.getBottom());
-    band.closeSubPath();
-    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.055f), glass.getRight(), glass.getY(), Colours::white.withAlpha(0.0f),
-                                     x0 - glass.getWidth() * 0.1f, glass.getBottom(), false));
-    g.fillPath(band);
-    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.04f), glass.getX(), glass.getY(), Colours::transparentWhite, glass.getX(),
-                                     glass.getY() + glass.getHeight() * 0.35f, false));
+    const float w = glass.getWidth(), h = glass.getHeight();
+    /* a band: drawn as many thin slices across its width, each as bright as a bell curve says (soft edges), each
+     * fading from the top to the bottom */
+    auto band = [&](float cx, float width, float a) {
+        const int N = 28;
+        const float slant = h * 0.55f;
+        for (int i = 0; i < N; i++) {
+            float t = ((float)i + 0.5f) / (float)N * 2.0f - 1.0f;   /* -1 .. 1 across */
+            float bell = std::exp(-t * t * 2.6f);
+            float x = cx + t * width * 0.5f, sw = width / (float)N + 0.6f;
+            Path sl;
+            sl.startNewSubPath(x, glass.getY());
+            sl.lineTo(x + sw, glass.getY());
+            sl.lineTo(x + sw - slant, glass.getBottom());
+            sl.lineTo(x - slant, glass.getBottom());
+            sl.closeSubPath();
+            g.setGradientFill(ColourGradient(Colours::white.withAlpha(a * bell), x, glass.getY(), Colours::white.withAlpha(a * bell * 0.15f), x - slant, glass.getBottom(), false));
+            g.fillPath(sl);
+        }
+    };
+    band(glass.getX() + w * 0.70f, w * 0.26f, 0.075f);
+    band(glass.getX() + w * 0.92f, w * 0.08f, 0.045f);
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.05f), glass.getX(), glass.getY(), Colours::transparentWhite, glass.getX(),
+                                     glass.getY() + h * 0.30f, false));
     g.fillRect(glass);
+    auto hot = Point<float>(glass.getRight() - w * 0.12f, glass.getY() + h * 0.06f);
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.07f), hot.x, hot.y, Colours::transparentWhite, hot.x + w * 0.22f, hot.y, true));
+    g.fillEllipse(Rectangle<float>(w * 0.44f, h * 0.36f).withCentre(hot));
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.08f), glass.getX() + w * 0.5f, glass.getY(), Colours::transparentWhite, glass.getX(), glass.getY(), true));
+    g.fillRect(glass.getX(), glass.getY(), w, 1.0f);   /* (the glass's edge catching the light, brightest in the middle) */
+
+    /* dust on the glass: a few motes, each a crisp grain lit on the lamp's side with a faint glow round it and the
+     * smallest shadow under it; more settled along the bottom edge; now and then a fibre. Sizes in physical pixels */
+    const float px = 1.0f / jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    Random rnd((int)(glass.getX() * 7.0f + glass.getY() * 13.0f));
+    const int n = (int)(w * h * 0.0016f);
+    for (int i = 0; i < n; i++) {
+        float u = rnd.nextFloat(), v = rnd.nextFloat();
+        if (rnd.nextFloat() < 0.45f) v = 1.0f - rnd.nextFloat() * rnd.nextFloat() * 0.12f;
+        auto c = Point<float>(glass.getX() + u * w, glass.getY() + v * h);
+        float sz = px * (1.0f + 2.4f * std::pow(rnd.nextFloat(), 3.0f));        /* (most tiny, a few bigger) */
+        float br = 0.25f + 0.55f * rnd.nextFloat();
+        g.setGradientFill(ColourGradient(Colour(0xfff2ead8).withAlpha(0.10f * br), c.x, c.y, Colours::transparentWhite, c.x + sz * 2.6f, c.y, true));
+        g.fillEllipse(Rectangle<float>(sz * 5.2f, sz * 5.2f).withCentre(c));    /* (its glow in the glass) */
+        g.setColour(Colours::black.withAlpha(0.35f * br));
+        g.fillEllipse(Rectangle<float>(sz, sz * 0.8f).withCentre(c.translated(px * 0.6f, px * 0.8f)));   /* (its shadow) */
+        Path grain;                                                   /* (the grain: a few points, not round) */
+        int k = 5 + rnd.nextInt(3);
+        for (int j = 0; j < k; j++) {
+            float a = 6.283f * (float)j / (float)k, rr = sz * 0.5f * (0.65f + 0.5f * rnd.nextFloat());
+            auto q = c + Point<float>(std::cos(a) * rr, std::sin(a) * rr * 0.85f);
+            if (j == 0) grain.startNewSubPath(q); else grain.lineTo(q);
+        }
+        grain.closeSubPath();
+        g.setGradientFill(ColourGradient(Colour(0xfffff6e4).withAlpha(0.85f * br), c.x - sz * 0.3f, c.y - sz * 0.3f, Colour(0xff9a907e).withAlpha(0.6f * br), c.x + sz * 0.4f, c.y + sz * 0.4f, false));
+        g.fillPath(grain);
+    }
+    for (int i = 0; i < (w * h > 20000.0f ? 2 : 1); i++) {         /* (a fibre: thin, curled, lit along one side) */
+        auto c = Point<float>(glass.getX() + w * (0.1f + 0.8f * rnd.nextFloat()), glass.getY() + h * (0.2f + 0.75f * rnd.nextFloat()));
+        Path f;
+        f.startNewSubPath(c);
+        float a = rnd.nextFloat() * 6.283f;
+        for (int k = 0; k < 6; k++) {
+            a += (rnd.nextFloat() - 0.5f) * 1.1f;
+            c += Point<float>(std::cos(a), std::sin(a)) * (1.6f + 1.4f * rnd.nextFloat());
+            f.lineTo(c);
+        }
+        g.setColour(Colours::black.withAlpha(0.3f));
+        g.strokePath(f, PathStrokeType(px * 1.2f, PathStrokeType::curved, PathStrokeType::rounded), AffineTransform::translation(px * 0.6f, px * 0.8f));
+        g.setColour(Colour(0xffefe6d4).withAlpha(0.45f));
+        g.strokePath(f, PathStrokeType(px * 0.8f, PathStrokeType::curved, PathStrokeType::rounded));
+    }
+    for (int f = 0; f < 2; f++) {                                     /* (a finger's smudge: a soft haze, its ridges barely) */
+        auto c = Point<float>(glass.getX() + w * (0.15f + 0.7f * rnd.nextFloat()), glass.getY() + h * (0.25f + 0.6f * rnd.nextFloat()));
+        float rx = jmin(w, h) * (0.10f + 0.05f * rnd.nextFloat()), ry = rx * 1.3f;
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.03f), c.x, c.y, Colours::transparentWhite, c.x + rx, c.y, true));
+        g.fillEllipse(Rectangle<float>(rx * 2.0f, ry * 2.0f).withCentre(c));
+        g.setColour(Colours::white.withAlpha(0.018f));
+        for (int k = 1; k < 6; k++)
+            g.drawEllipse(Rectangle<float>(rx * 0.32f * k, ry * 0.32f * k).withCentre(c), 0.5f);
+    }
 }
 } // namespace p12ui

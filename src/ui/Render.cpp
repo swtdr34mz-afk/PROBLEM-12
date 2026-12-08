@@ -27,7 +27,7 @@ inline float hash2(int x, int y, int s)
 }
 V3 LAMP = nrm({ LX * 0.62f, LY * 0.62f, 0.78f });
 V3 FILL = nrm({ 0.55f, 0.35f, 0.75f });                       /* (the room: dim, from the other side and in front) */
-V3 LAMPS[5];                                                  /* (the lamp a broad box: a few directions round it) */
+V3 LAMPS[16];                                                 /* (the lamp a broad box: directions spread over it) */
 float HARD = 0.55f;                                           /* (0: a big soft box, 1: a small hard lamp) */
 const V3 EYE = nrm({ 0.0f, VIEW_TAN, 1.0f });
 
@@ -168,6 +168,12 @@ static float renderScale(juce::Graphics &g)
     float s = juce::jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     return juce::jmin(4.0f, std::ceil(s * 4.0f - 0.05f) / 4.0f);
 }
+juce::AffineTransform buttonSkew(int seed, juce::Point<float> centre)
+{
+    juce::Random j(seed * 613 + 17);
+    float rot = (j.nextFloat() - 0.5f) * 0.035f, dx = (j.nextFloat() - 0.5f) * 1.4f, dy = (j.nextFloat() - 0.5f) * 1.0f;
+    return juce::AffineTransform::rotation(rot, centre.x, centre.y).translated(dx, dy);
+}
 bool sameLight(const Light &a, const Light &b)
 {
     return a.u == b.u && a.v == b.v && a.warm == b.warm && a.hard == b.hard && a.room == b.room && a.vignette == b.vignette;
@@ -193,6 +199,10 @@ void setLight(const Light &l)
     LAMPS[0] = L;
     LAMPS[1] = nrm({ L.x + s, L.y, L.z }); LAMPS[2] = nrm({ L.x - s, L.y, L.z });
     LAMPS[3] = nrm({ L.x, L.y + s, L.z }); LAMPS[4] = nrm({ L.x, L.y - s, L.z });
+    for (int i = 5; i < 16; i++) {          /* (HQ: more of the box, on a golden spiral: a smooth soft shadow edge, 4K too) */
+        float q = std::sqrt(((float)i - 4.5f) / 11.0f) * s * 1.25f, a = (float)i * 2.39996f;
+        LAMPS[i] = nrm({ L.x + q * std::cos(a), L.y + q * std::sin(a), L.z });
+    }
 }
 const Light &light() { return current; }
 void lightVector(float &x, float &y, float &z) { x = LAMP.x; y = LAMP.y; z = LAMP.z; }
@@ -250,15 +260,15 @@ void lampReflection(juce::Graphics &g, juce::Rectangle<float> r, float px)
     Graphics::ScopedSaveState ss(g);
     g.reduceClipRegion(r.toNearestInt());
     g.addTransform(AffineTransform::rotation(ang, c.x, c.y));
-    ColourGradient base(Colours::white.withAlpha(0.035f * bright), c.x, c.y, Colours::transparentWhite, c.x + len, c.y, true);
-    base.addColour(0.5, Colours::white.withAlpha(0.012f * bright));
+    ColourGradient base(Colours::white.withAlpha(0.06f * bright), c.x, c.y, Colours::transparentWhite, c.x + len, c.y, true);
+    base.addColour(0.5, Colours::white.withAlpha(0.022f * bright));
     g.setGradientFill(base);
     g.fillEllipse(c.x - len, c.y - wid, len * 2.0f, wid * 2.0f);
     const int n = (int)(2600.0f / jmax(0.3f, px));
     for (int i = 0; i < n; i++) {
         float u = rnd.nextFloat() * 2.0f - 1.0f, v = rnd.nextFloat() * 2.0f - 1.0f, e = u * u + v * v;
         if (e > 1.0f) continue;
-        float a = (1.0f - e) * (1.0f - e) * (0.02f + 0.08f * rnd.nextFloat() * rnd.nextFloat()) * bright;
+        float a = (1.0f - e) * (1.0f - e) * (0.035f + 0.13f * rnd.nextFloat() * rnd.nextFloat()) * bright;
         float s = px * (1.0f + 2.5f * rnd.nextFloat());
         g.setColour(Colours::white.withAlpha(jmin(1.0f, a)));
         g.fillEllipse(c.x + u * len, c.y + v * wid, s * 2.2f, s);
@@ -382,6 +392,31 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         g.setColour(Colour(0xffc8c4ba).withAlpha(0.10f + 0.22f * rnd.nextFloat()));
         g.fillEllipse(c.x, c.y, s, s * (0.6f + 0.7f * rnd.nextFloat()));
     }
+    /* and over the whole sheet, between the parts: fine dust, brighter where the lamp catches it, a lint fibre now and then */
+    const int m = (int)(r.getWidth() * r.getHeight() * 0.0011f / juce::jmax(0.5f, px));
+    for (int i = 0; i < m; i++) {
+        auto c = P(rnd.nextFloat(), rnd.nextFloat());
+        if (!clear(c, 2.0f)) continue;
+        float lit = 0.55f + 0.45f * juce::jlimit(0.0f, 1.0f, 1.0f - c.getDistanceFrom(P(0.5f + 0.35f * current.u, 0.4f + 0.4f * current.v)) / (r.getWidth() * 0.6f));
+        float s = px * (0.8f + 2.2f * rnd.nextFloat() * rnd.nextFloat() * rnd.nextFloat());
+        g.setColour(Colour(0xffd8d2c4).withAlpha((0.10f + 0.34f * rnd.nextFloat() * rnd.nextFloat()) * lit));
+        g.fillEllipse(c.x, c.y, s, s * (0.6f + 0.7f * rnd.nextFloat()));
+    }
+    for (int i = 0; i < 16; i++) {
+        auto c = P(rnd.nextFloat(), rnd.nextFloat());
+        if (!clear(c, 10.0f)) continue;
+        Path f;
+        f.startNewSubPath(c);
+        float a = rnd.nextFloat() * 6.283f, len = 4.0f + 9.0f * rnd.nextFloat();
+        auto q = c;
+        for (int k = 0; k < 4; k++) {
+            a += (rnd.nextFloat() - 0.5f) * 1.4f;
+            q += Point<float>(std::cos(a), std::sin(a)) * (len * 0.25f);
+            f.lineTo(q);
+        }
+        g.setColour(Colour(0xffcfc9bc).withAlpha(0.10f + 0.12f * rnd.nextFloat()));
+        g.strokePath(f, PathStrokeType(px * 0.8f, PathStrokeType::curved, PathStrokeType::rounded));
+    }
 }
 
 /* ---------------------------------------------------------------------------------- the knobs --- */
@@ -464,6 +499,16 @@ inline juce::PixelARGB px4(V3 c, float a, float sh)   /* (the solid over its sha
 /* ---------------------------------------------------------------------------------- the knobs --- */
 static float knobR(float d) { return d * 0.5f * 0.84f; }
 constexpr float KNOB_TALL = 1.05f;   /* (the Rev2's knob: about as tall as it is wide) */
+/* each knob a hair off: pressed onto its shaft a little aside, a size off in the moulding, its line printed a degree
+ * or so turned (the same for its body and its line: from its seed) */
+static void knobJitter(int seed, float d, float &dx, float &dy, float &sz, float &rot)
+{
+    juce::Random j(seed * 977 + 3);
+    dx = (j.nextFloat() - 0.5f) * d * 0.045f;
+    dy = (j.nextFloat() - 0.5f) * d * 0.045f;
+    sz = 1.0f + (j.nextFloat() - 0.5f) * 0.035f;
+    rot = (j.nextFloat() - 0.5f) * 0.05f;
+}
 static juce::Point<float> knobTop(juce::Rectangle<float> r, Tone tone)
 {
     const float d = juce::jmin(r.getWidth(), r.getHeight()), R = knobR(d), H = R * (tone == BLACK ? KNOB_TALL : 0.6f);
@@ -480,7 +525,9 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     const bool hq = isHQ();
     /* (HQ: nine samples a pixel on an ordinary screen, four on a sharp one: the turned aluminium's fine rings clean) */
     const float dens = g.getInternalContext().getPhysicalPixelScaleFactor();
-    const int NS = hq ? (dens >= 1.5f ? 4 : 9) : (dens >= 1.5f ? 1 : 2), NL = hq ? 5 : 1;
+    const int NS = hq ? (dens >= 1.5f ? 4 : 9) : (dens >= 1.5f ? 1 : 2), NL = hq ? 16 : 1;
+    float jdx, jdy, jsz, jrot;
+    knobJitter(seed, jmin(r.getWidth(), r.getHeight()), jdx, jdy, jsz, jrot);
     if (!hq) seed = seed % 6;                                  /* (SQ: six of each size and plastic, shared) */
     Random rnd(seed * 7919 + 13);
     const float sc = renderScale(g);
@@ -496,7 +543,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     if (it == made.end()) {
         Random vr(seed * 31 + (int)tone);
         const float Rp = R * sc, Hp = H * sc;
-        const float use = 0.12f + 0.5f * vr.nextFloat() * vr.nextFloat() + 0.15f * vr.nextFloat();   /* (most a little, some more) */
+        const float use = 0.04f + 0.78f * std::pow(vr.nextFloat(), 1.6f) + 0.1f * vr.nextFloat();   /* (each its own: nearly new ... well played) */
         KnobShape k{ Rp, Hp, 40.0f, 0.03f, vr.nextFloat() * 6.283f, 0.02f + 0.012f * vr.nextFloat(), 0.72f, 0.88f };
         if (tone == BLACK) {                                   /* (the Rev2's: tall, fluted, an aluminium cap) */
             k.cap = true;
@@ -524,7 +571,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
             rows(W, [&](int py) {
                 for (int px = 0; px < W; px++) {
                     V3 acc{ 0, 0, 0 };
-                    float cov = 0.0f, sh = 0.0f;
+                    float cov = 0.0f, sh = 0.0f, pixShade = -1.0f;
                     for (int sub = 0; sub < NS; sub++) {
                         float sx = (float)px + (NS == 9 ? ((float)(sub % 3) + 0.5f) / 3.0f : NS == 1 ? 0.5f : 0.25f + 0.5f * (float)((NS == 2 ? sub * 3 : sub) & 1)) - cx;
                         float sy = (float)py + (NS == 9 ? ((float)(sub / 3) + 0.5f) / 3.0f : NS == 1 ? 0.5f : 0.25f + 0.5f * (float)((NS == 2 ? sub * 3 : sub) >> 1)) - cy;
@@ -538,7 +585,10 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                             }
                         if (!hit || z <= 0.0f) {
                             /* the panel: the knob's shadow on it */
-                            if (sx * sx + sy * sy < Rp * Rp * 2.6f) sh += panelShade(hfun, sx, sy, Hp, Rp * 0.16f, NL);
+                            if (sx * sx + sy * sy < Rp * Rp * 2.6f) {   /* (once a pixel: its penumbra is its smoothing) */
+                                if (pixShade < 0.0f) pixShade = panelShade(hfun, sx, sy, Hp, Rp * 0.16f, NL);
+                                sh += pixShade;
+                            }
                             continue;
                         }
                         float lo = z, hi = zPrev;
@@ -576,8 +626,8 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                             if (zone == 3) {                               /* (the chamfer: polished bright, the room in it) */
                                 cs = chrome(nn, ax, ay);
                                 float facing = 0.5f + 0.5f * (ax * LX + ay * LY);          /* (towards the lamp: brightest) */
-                                float lift = 0.04f + 0.6f * std::pow(facing, 3.0f) + 0.2f * std::max(0.0f, ay);   /* (the front edge catches the room) */
-                                cs = { cs.x * 2.0f + lift, cs.y * 2.0f + lift, cs.z * 2.0f + lift * 1.02f };
+                                float lift = 0.02f + 0.30f * std::pow(facing, 4.0f) + 0.07f * std::max(0.0f, ay);   /* (satin, not a mirror: the lamp a soft glint on one side) */   /* (the front edge catches the room) */
+                                cs = { cs.x * 1.05f + lift, cs.y * 1.05f + lift, cs.z * 1.05f + lift * 1.02f };
                             }
                             else {
                                 /* the face: brushed round, so the lamp shows where the rings run across its way */
@@ -585,9 +635,9 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                                 float hl = std::hypot(hv.x, hv.y), tx = -ay, ty = ax;
                                 float across = hl > 1e-4f ? std::fabs(tx * hv.x + ty * hv.y) / hl : 0.0f;
                                 float bar = std::pow(jmax(0.0f, 1.0f - across), 16.0f) * (0.45f + 0.55f * (1.0f - dist / (Rp * k.rTop)));
-                                float rings = 0.85f + 0.15f * std::sin(dist / Rp * 520.0f + 5.0f * hash2((int)(dist * 0.7f), sd, 3));
-                                float v = (0.010f + 0.16f * bar + 0.035f * softbox(nn)) * rings;
-                                float lampSpot = std::pow(jmax(0.0f, dot3(nn, hv)), 90.0f) * 0.18f;
+                                float rings = 0.84f + 0.16f * std::sin(dist / Rp * 520.0f + 5.0f * hash2((int)(dist * 0.7f), sd, 3));
+                                float v = (0.014f + 0.10f * bar + 0.035f * softbox(nn)) * rings;
+                                float lampSpot = std::pow(jmax(0.0f, dot3(nn, hv)), 60.0f) * 0.08f;
                                 v += lampSpot;
                                 cs = { v * 0.97f, v * 0.985f, v * 1.0f };
                             }
@@ -663,12 +713,12 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
         it = made.emplace(key, img).first;
     }
     g.setOpacity(1.0f);
-    g.drawImage(it->second, Rectangle<float>(S, S).withCentre(c), RectanglePlacement::stretchToFit);
+    g.drawImage(it->second, Rectangle<float>(S * jsz, S * jsz).withCentre(c.translated(jdx, jdy)), RectanglePlacement::stretchToFit);
     /* dust on the top, more of it at the foot of the ribs (the side away from the hand) */
     {
         auto tc = c.translated(0.0f, -H * VIEW_TAN);
         float rt = R * (tone == BLACK ? 0.78f : 0.72f);
-        int n = rnd.nextInt(3);
+        int n = (int)(10.0f * std::pow(rnd.nextFloat(), 2.0f));   /* (each knob its own: one wiped clean, one left a while) */
         for (int i = 0; i < n; i++) {
             float rr = rt * std::sqrt(rnd.nextFloat()) * 0.92f, aa = rnd.nextFloat() * 6.283f;
             auto p = tc.getPointOnCircumference(rr, aa);
@@ -699,19 +749,22 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
 void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float sweep, Tone tone, int seed)
 {
     using namespace juce;
-    const float d = jmin(r.getWidth(), r.getHeight()), rt = knobR(d) * (tone == BLACK ? 0.83f * 0.97f : 0.72f);
-    const Point<float> c = knobTop(r, tone);
-    const float ang = -sweep * MathConstants<float>::pi + pos * 2.0f * sweep * MathConstants<float>::pi;
+    const float d = jmin(r.getWidth(), r.getHeight());
+    float jdx = 0.0f, jdy = 0.0f, jsz = 1.0f, jrot = 0.0f;
+    if (seed != 0) knobJitter(seed, d, jdx, jdy, jsz, jrot);
+    const float rt = knobR(d) * jsz * (tone == BLACK ? 0.83f * 0.97f : 0.72f);
+    const Point<float> c = knobTop(r, tone).translated(jdx, jdy);
+    const float ang = -sweep * MathConstants<float>::pi + pos * 2.0f * sweep * MathConstants<float>::pi + jrot;
     auto p0 = c.getPointOnCircumference(rt * 0.16f, ang), p1 = c.getPointOnCircumference(rt * 0.93f, ang);
-    const float w = jmax(1.2f, d * (tone == BLACK ? 0.038f : 0.05f));
+    const float w = jmax(1.1f, d * (tone == BLACK ? 0.032f : 0.05f));
     const bool darkLine = tone == WHITE;
     /* the line printed into the top: a hair worn at its outer end (where the finger rests) */
     g.setColour(Colours::black.withAlpha(darkLine ? 0.10f : 0.30f));
     g.drawLine({ p0.translated(0.3f, 0.45f), p1.translated(0.3f, 0.45f) }, w * 1.1f);
-    Colour ink = darkLine ? Colour(0xff2a2b2f) : Colour(0xffefece4);
+    Colour ink = darkLine ? Colour(0xff2a2b2f) : Colour(0xffd9d4c8);   /* (printed paint: off-white, matte) */
     if (!darkLine) {
         float lit = 0.5f + 0.5f * std::cos(ang - std::atan2(LY, LX) - 1.5708f);
-        ink = ink.interpolatedWith(Colour(0xfffbfaf6), lit);
+        ink = ink.interpolatedWith(Colour(0xffe9e5dc), lit * 0.6f);
     }
     ColourGradient lg(ink, p0.x, p0.y, ink.withMultipliedAlpha(0.82f), p1.x, p1.y, false);
     g.setGradientFill(lg);
@@ -719,7 +772,7 @@ void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float s
     line.startNewSubPath(p0);
     line.lineTo(p1);
     g.strokePath(line, PathStrokeType(w, PathStrokeType::curved, PathStrokeType::rounded));
-    g.setColour(Colours::white.withAlpha(darkLine ? 0.10f : 0.3f));
+    g.setColour(Colours::white.withAlpha(darkLine ? 0.06f : 0.10f));
     g.drawLine({ p0.translated(-0.2f, -0.25f), p1.translated(-0.2f, -0.25f) }, w * 0.3f);
     /* the paint worn through in a few pin-holes towards its outer end (where the finger turns it), its edge a hair
      * ragged: each knob its own */
@@ -747,6 +800,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
     using namespace juce;
     const bool hq = isHQ();
     const int NS = hq ? 4 : (g.getInternalContext().getPhysicalPixelScaleFactor() >= 1.5f ? 1 : 2);
+    const int skewSeed = seed;
     if (!hq) seed = seed % 8;
     const float sc = renderScale(g);
     const float m = 6.0f;
@@ -758,7 +812,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
     if (it == made.end()) {
         Random vr(seed * 7 + 11);
         const float hw = r.getWidth() * 0.5f * sc, hh = r.getHeight() * 0.5f * sc, rad = 2.4f * sc;
-        const float use = 0.1f + 0.7f * vr.nextFloat() * vr.nextFloat();
+        const float use = 0.04f + 0.8f * std::pow(vr.nextFloat(), 1.5f);
         const float tone = 0.94f + 0.1f * vr.nextFloat(), yel = dark ? 0.0f : 0.06f * vr.nextFloat() * vr.nextFloat();
         const float pX = (vr.nextFloat() - 0.5f) * 0.3f, pY = 0.1f + (vr.nextFloat() - 0.5f) * 0.3f;   /* (the finger: a hair below the LED) */
         const bool printed = vr.nextFloat() < 0.3f;
@@ -834,6 +888,8 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
         it = made.emplace(key, img).first;
     }
     g.setOpacity(1.0f);
+    Graphics::ScopedSaveState ss(g);
+    g.addTransform(buttonSkew(skewSeed, r.getCentre()));
     g.drawImage(it->second, r.expanded(m), RectanglePlacement::stretchToFit);
 }
 
