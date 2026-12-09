@@ -9,6 +9,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: knobs and caps are fully solid - nothing shows through them anymore.
 
 ## 1.7.1
 - MPE: switch it on in the program menu - each note its own pitch bend (48 semitones), pressure and slide (CC 74); saved with the project
