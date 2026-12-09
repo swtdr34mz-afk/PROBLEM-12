@@ -483,6 +483,7 @@ void drawFaderCapRendered(juce::Graphics &g, juce::Rectangle<float> cap, int see
     g.setColour(Colours::black.withAlpha(0.6f));
     g.fillRoundedRectangle(base.expanded(0.6f), 2.5f);
     auto at = Rectangle<float>((float)W / sc, (float)Hh / sc).withCentre({cap.getCentreX(), cap.getCentreY() - height * VIEW_TAN * 0.5f});
+    g.setOpacity(1.0f);   /* (an image takes the last colour's alpha: the part must not be see-through) */
     g.drawImage(img, at, RectanglePlacement::stretchToFit);
     /* a speck of dust in a rib */
     if (rnd.nextFloat() < 0.7f) {
