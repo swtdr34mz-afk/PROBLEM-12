@@ -54,6 +54,13 @@ public:
     int quality() const { return os == 2 ? 1 : 0; }
 
     void noteOn(int note, float vel);            /* vel 0..1 */
+    /* MPE: with it on, channels 2..16 are the notes' own - a note's bend (48 semitones), pressure and slide (CC 74:
+       its cutoff) come on its channel; channel 1 stays for everything. noteChannel: the next note-on's channel */
+    void setMpe(bool on) { mpe = on; }
+    void noteChannel(int ch) { noteCh = ch >= 0 && ch <= 16 ? ch : 0; }
+    void mpeBend(int ch, float v);
+    void mpePressure(int ch, float v);
+    void mpeSlide(int ch, float v);
     void noteOff(int note);
     void sustain(bool on);
     void hold(bool on);
@@ -107,6 +114,8 @@ private:
 
     struct Voice {
         int layer = -1, note = -1, key = -1;
+        int ch = 0;                              /* MPE: its channel; its own bend, pressure, slide (around 0) */
+        float mbend = 0.0f, mpress = 0.0f, mslide = 0.0f;
         bool gate = false, sus = false;
         float vel = 0.0f, uniDet = 0.0f, rnd = 0.0f;
         float p[4] = {60, 60, 60, 60}, t[4] = {60, 60, 60, 60}, gr[4] = {};   /* each oscillator's pitch, glide */
@@ -188,6 +197,9 @@ private:
     uint32_t ageN = 0, noiseSeed = 0x2545F491u;
     float bendV = 0, mwV = 0, prV = 0, brV = 0, ftV = 0, exV = 0, sl[4] = {}, bright = 0.0f;
     float ctl[11] = {};
+    bool mpe = false;
+    int noteCh = 0;
+    float chBend[17] = {}, chPress[17] = {}, chSlide[17] = {};
     float dcK = 0.999f;
     bool susOn = false, holdOn = false;
     bool hostPlaying = false, hostSync = true;
