@@ -68,6 +68,7 @@ public:
     juce::MidiKeyboardState keyboardState;
     juce::MidiMessageCollector uiMidi;
     std::atomic<float> uiScale{0.9f};
+    std::atomic<bool> mpeOn{false};              /* MPE: each note its own bend, pressure and slide (saved with the project) */
     std::atomic<bool> uiScaleSet{false};
     std::atomic<int> uiView{0};
     juce::SharedResourcePointer<rvart::Keeper> renderedParts;   /* (the editor's rendered knobs: kept while an instance lives) */                 /* the editor's view: 0 the desktop module, 1 FADERS & KNOBS */
