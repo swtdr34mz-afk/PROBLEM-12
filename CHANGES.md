@@ -9,6 +9,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.8.1
 - Fix: SysEx import/export now maps Prophet 12 modulation destinations correctly (from Air on they were off by one slot)
 
 ## 1.8.0
