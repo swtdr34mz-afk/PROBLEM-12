@@ -9,6 +9,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: SysEx import/export now maps Prophet 12 modulation destinations correctly (from Air on they were off by one slot)
 
 ## 1.8.0
 - A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - Analog Heaven (pad), Brass Section 12 (poly) and Tectonic FM Bass (bass). PROBLEM 12 is an instrument to learn, not a preset dispenser
