@@ -114,11 +114,27 @@ const std::vector<Map> &MAP()
     return m;
 }
 
+/* Destinations: the Prophet 12 numbers them as its manual lists them (Off, the oscillators, Air .. Drive, the filters ..
+ * Mod 16 Amount: 0..97); OS 1.4's Slop came after those (98, the guess for its place). PROBLEM 12 keeps "Osc All Slop"
+ * after "Osc All AM" (25), so from Air on every value is one higher here. */
+int destIn(int v) { return v <= 24 ? v : v <= 97 ? v + 1 : v == 98 ? 25 : 0; }
+int destOut(int d) { return d <= 24 ? d : d == 25 ? 98 : d - 1; }
+template <class F> void eachDest(F f)
+{
+    f(E_DEST_AT + 0, envP(0, E_DEST));
+    f(E_DEST_AT + 1, envP(1, E_DEST));
+    for (int k = 0; k < 4; k++)
+        f(LF_DEST_AT + k, lfoP(k, LF_DEST));
+    for (int s = 0; s < 16; s++)
+        f(M_DST_AT + s, modP(s, M_DST));
+}
+
 void rawToLayer(const uint8_t *r, int16_t *L)
 {
     layerInit(L);
     for (auto &m : MAP())
         L[m.param] = (int16_t)clampTo(m.param, (int)r[m.at] + m.add);
+    eachDest([&](int at, int prm) { L[prm] = (int16_t)clampTo(prm, destIn(r[at])); });
     int slop = 0;
     for (int o = 0; o < 4; o++) {                              /* FM and AM: 0..255 there, 0..127 here */
         L[oscP(o, O_FM)] = (int16_t)clampTo(oscP(o, O_FM), r[O_FM_AT + o] >> 1);
@@ -155,6 +171,7 @@ void layerToRaw(const int16_t *L, uint8_t *r)
     auto put = [r](int at, int v) { r[at] = (uint8_t)std::max(0, std::min(255, v)); };
     for (auto &m : MAP())
         put(m.at, L[m.param] - m.add);
+    eachDest([&](int at, int prm) { put(at, destOut(L[prm])); });
     for (int o = 0; o < 4; o++) {
         put(O_FM_AT + o, L[oscP(o, O_FM)] * 2);
         put(O_AM_AT + o, L[oscP(o, O_AM)] * 2);
