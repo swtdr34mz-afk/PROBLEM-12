@@ -2,6 +2,8 @@
  * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
 #include "PluginProcessor.h"
 #include "PanelDialog.h"
+#include "SwtdWelcome.h"
+#include "WindowSize.h"
 #include "PluginEditor.h"
 
 using namespace pt;
@@ -60,6 +62,7 @@ Problem12Processor::Problem12Processor()
             lparam[l][p] = apvts.getParameter(layerId(l, p));
     for (int p = 0; p < NPROGRAM; p++)
         pparam[p] = apvts.getParameter(PROGRAM[p].id);
+    keepLegacyBank();
     loadUserPrograms();
     live = FACTORY[0];
     applyProgram(FACTORY[0], true);
@@ -248,6 +251,27 @@ bool Problem12Processor::programFromXml(const juce::XmlElement &x, Program &p)
     for (int i = 0; i < NPROGRAM; i++)
         p.prog[i] = (int16_t)juce::jlimit(PROGRAM[i].lo, PROGRAM[i].hi, x.getIntAttribute(PROGRAM[i].id, PROGRAM[i].def));
     return true;
+}
+
+/* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had PROBLEM 12 before keeps the rest,
+ * written once as their own programs into Programs/Legacy (new players start without it). Their own programs are
+ * never touched. */
+void Problem12Processor::keepLegacyBank()
+{
+    bool usedBefore = winsize::file("PROBLEM 12").existsAsFile() || pdlg::docsOrAppData().getChildFile("PROBLEM 12").isDirectory();
+    if (!welcome::firstRun("PROBLEM 12", usedBefore))
+        return;
+    auto folder = programFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    for (int i = 0; i < NLEGACY; i++) {
+        juce::XmlElement x("PROBLEM12PROGRAM");
+        programToXml(LEGACY[i], x);
+        auto f = folder.getChildFile(juce::String(i + 1).paddedLeft('0', 3) + " "
+                                     + juce::File::createLegalFileName(juce::String(LEGACY[i].name)) + ".problem12");
+        if (!f.existsAsFile())
+            x.writeTo(f);
+    }
 }
 
 void Problem12Processor::loadUserPrograms()

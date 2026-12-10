@@ -33,6 +33,9 @@
 
 namespace {
 using namespace pt;
+/* the MPC keeps no program folder: it lists the factory (INIT PATCH + three SIGNATURE sounds), then the Legacy ones */
+constexpr int MPC_N = NFACTORY + NLEGACY;
+const Program &mpcProgram(int k) { return k < NFACTORY ? FACTORY[k] : LEGACY[k - NFACTORY]; }
 
 /* the MPC keeps its parameters' order: a layer's parameters up to VCM (added later, on the MPC off) */
 constexpr int NL = L_VCM;
@@ -83,15 +86,15 @@ public:
         addParam(mpc::boolParam("hold", "Hold", false));
 
         /* the factory programs: VOLUME and the sound; VOICES, QUALITY and HOLD they leave as they are */
-        for (int k = 0; k < NFACTORY; k++) {
+        for (int k = 0; k < MPC_N; k++) {
             std::vector<float> v;
             v.push_back(0.7f);
             for (int l = 0; l < 2; l++)
                 for (int p = 0; p < NL; p++)
-                    v.push_back((float)FACTORY[k].layer[l][p]);
-            v.push_back((float)FACTORY[k].prog[G_LAYER_MODE]);
-            v.push_back((float)FACTORY[k].prog[G_SPLIT_POINT]);
-            addProgram(FACTORY[k].name, v);
+                    v.push_back((float)mpcProgram(k).layer[l][p]);
+            v.push_back((float)mpcProgram(k).prog[G_LAYER_MODE]);
+            v.push_back((float)mpcProgram(k).prog[G_SPLIT_POINT]);
+            addProgram(mpcProgram(k).name, v);
         }
         engine.setQuality(0);
         engine.prepare(44100.0);         // (the MPC's rate: made here, on the UI thread, never in process)
@@ -117,8 +120,8 @@ public:
             lastProgram = currentProgram();
         } else if (currentProgram() != lastProgram) {
             int k = currentProgram();
-            if (k >= 0 && k < NFACTORY)
-                std::memcpy(cur.name, FACTORY[k].name, sizeof cur.name);
+            if (k >= 0 && k < MPC_N)
+                std::memcpy(cur.name, mpcProgram(k).name, sizeof cur.name);
             lastProgram = k;
         }
         forceSend();

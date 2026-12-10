@@ -1897,6 +1897,21 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
         if (auto *k = dynamic_cast<Knob *>(&c)) f = k->tip(); else if (auto *k = dynamic_cast<Btn *>(&c)) f = k->tip();
         return f;
     });
+    if (welcome::pending("PROBLEM 12")) {
+        welcome::Card::Info wi;
+        wi.plugin = "PROBLEM 12";
+        wi.title = "PROBLEM 12";
+        wi.glow = p12ui::col::amberLed;
+        for (int i = 1; i < pt::NFACTORY && i <= 3; i++)
+            { juce::String n(pt::FACTORY[i].name); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<Problem12Editor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 /* the "?": right beside the PHONE button, the same place in every plugin */
@@ -1904,6 +1919,8 @@ void Problem12Editor::placeHelp() { help.placeBesidePhone({1522.0f, 12.0f, 96.0f
 
 void Problem12Editor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     placeHelp();
     float s = (float)getWidth() / (float)Problem12Panel::W;
     zoom.resized();

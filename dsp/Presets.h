@@ -6,6 +6,9 @@
 
 namespace pt
 {
-constexpr int NFACTORY = 20;
+constexpr int NLEGACY = 20;   /* the old bank: kept for players who had it (Programs/Legacy) */
+extern const Program LEGACY[NLEGACY];
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (Analog Heaven (pad), Brass Section 12 (poly), Tectonic FM Bass (bass)) - the rest is the player's to make */
+constexpr int NFACTORY = 4;
 extern const Program FACTORY[NFACTORY];
 } // namespace pt
