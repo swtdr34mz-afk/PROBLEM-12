@@ -84,6 +84,7 @@ public:
     static juce::File programFolder();
     static constexpr const char *FILE_EXT = ".problem12";
     void loadUserPrograms();
+    void keepLegacyBank();
     void rescanUser()
     {
         auto cur = getProgramName(program);

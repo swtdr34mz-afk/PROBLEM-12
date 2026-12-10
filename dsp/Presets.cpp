@@ -379,7 +379,7 @@ Program make(int i)
     }
 }
 /* each program's level, evened out (dB): measured from a phrase of low note, chord and melody (tools/levels) */
-const float TRIM_DB[NFACTORY] = {-1.8f, -2.2f, 5.0f, 1.0f, 2.4f, -0.7f, -0.9f, -1.2f, -4.3f, -3.6f, -2.4f, -5.4f, 6.0f, 0.4f, -0.5f, -3.0f, 0.6f, 2.3f, -2.5f, 2.2f};
+const float TRIM_DB[NLEGACY] = {-1.8f, -2.2f, 5.0f, 1.0f, 2.4f, -0.7f, -0.9f, -1.2f, -4.3f, -3.6f, -2.4f, -5.4f, 6.0f, 0.4f, -0.5f, -3.0f, 0.6f, 2.3f, -2.5f, 2.2f};
 
 Program trimmed(int i)
 {
@@ -397,7 +397,20 @@ Program trimmed(int i)
 }
 } // namespace
 
-const Program FACTORY[NFACTORY] = {trimmed(0),  trimmed(1),  trimmed(2),  trimmed(3),  trimmed(4),  trimmed(5),  trimmed(6),
+const Program LEGACY[NLEGACY] = {trimmed(0),  trimmed(1),  trimmed(2),  trimmed(3),  trimmed(4),  trimmed(5),  trimmed(6),
                                    trimmed(7),  trimmed(8),  trimmed(9),  trimmed(10), trimmed(11), trimmed(12), trimmed(13),
                                    trimmed(14), trimmed(15), trimmed(16), trimmed(17), trimmed(18), trimmed(19)};
+
+namespace
+{
+Program initPatch()
+{
+    Program p;
+    programInit(p);
+    std::snprintf(p.name, NAME_LEN, "Init Patch");
+    return p;
+}
+} // namespace
+/* the three to learn from (Analog Heaven (pad), Brass Section 12 (poly), Tectonic FM Bass (bass)): picked from the bank, which LEGACY still holds whole */
+const Program FACTORY[NFACTORY] = {initPatch(), LEGACY[11], LEGACY[8], LEGACY[3]};
 } // namespace pt

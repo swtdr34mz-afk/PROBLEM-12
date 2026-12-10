@@ -16,6 +16,7 @@
 #include "ui/Look.h"
 #include "ui/Render.h"
 #include "SectionZoom.h"
+#include "SwtdWelcome.h"
 
 class Problem12Panel : public juce::Component, private juce::Timer
 {
@@ -142,5 +143,6 @@ private:
     swtd::Tips tips { this, "problem-12", kTips };
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "problem-12" };
+    std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Problem12Editor)
 };

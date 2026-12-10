@@ -128,6 +128,7 @@ double inharmonic(const std::vector<float> &x, int sr, double f0)
 
 int main()
 {
+    CHECK(NFACTORY == 4 && std::strcmp(FACTORY[0].name, "Init Patch") == 0, "factory: INIT + 3 SIGNATURE");
     std::printf("PROBLEM 12 engine tests\n");
 
     if (std::getenv("P12_QUICK") == nullptr) /* every program, three rates, both qualities */
@@ -136,17 +137,17 @@ int main()
         std::string bad;
         for (int sr : {44100, 48000, 96000})
             for (int q = 0; q < 2; q++)
-                for (int p = 0; p < NFACTORY; p++) {
+                for (int p = 0; p < NLEGACY; p++) {
                     Engine e;
                     e.setQuality(q);
                     e.prepare(sr);
-                    e.setProgram(FACTORY[p]);
-                    bool arp = FACTORY[p].layer[0][L_ARP_ON] != 0;
+                    e.setProgram(LEGACY[p]);
+                    bool arp = LEGACY[p].layer[0][L_ARP_ON] != 0;
                     auto x = render(e, sr * 18, phrase(sr), {32, 160, 512, 64});
                     bool s = rms(x, 0, sr * 5) > 1e-3, f = finite(x), u = peak(x) <= 1.0f;
                     bool en = arp || rms(x, sr * 17, sr * 18) < 1e-4;
                     if (!(s && f && u && en))
-                        bad += " " + std::string(FACTORY[p].name) + "@" + std::to_string(sr) + (q ? "H" : "E") + (s ? "" : "(silent)") +
+                        bad += " " + std::string(LEGACY[p].name) + "@" + std::to_string(sr) + (q ? "H" : "E") + (s ? "" : "(silent)") +
                                (f ? "" : "(NaN)") + (u ? "" : "(over)") + (en ? "" : "(rings)");
                     sound &= s;
                     fin &= f;
@@ -161,7 +162,7 @@ int main()
         auto run = [](std::vector<int> b) {
             Engine e;
             e.prepare(48000);
-            e.setProgram(FACTORY[0]);
+            e.setProgram(LEGACY[0]);
             return render(e, 48000 * 3, phrase(48000), b);
         };
         auto a = run({512}), b = run({1, 7, 33, 100, 256});
@@ -245,7 +246,7 @@ int main()
     {
         Engine e;
         e.prepare(44100);
-        e.setProgram(FACTORY[19]);
+        e.setProgram(LEGACY[19]);
         uint32_t r = 777;
         auto rnd = [&] {
             r ^= r << 13;
@@ -277,7 +278,7 @@ int main()
         }
         check(ok && pk <= 1.0f, "a storm of random parameters, notes and layer modes: finite, never over 0 dB");
         e.allOff();
-        e.setProgram(FACTORY[0]);
+        e.setProgram(LEGACY[0]);
         auto t = render(e, 44100 * 14, {});
         check(rms(t, 44100 * 13, 44100 * 14) < 1e-4, "and everything ends after ALL NOTES OFF");
     }
@@ -289,7 +290,7 @@ int main()
             for (int v : {6, 12}) {
                 Engine e;
                 e.prepare(48000);
-                Program p = FACTORY[0];
+                Program p = LEGACY[0];
                 p.prog[G_LAYER_MODE] = (int16_t)m;
                 e.setProgram(p);
                 e.setVoices(v);
@@ -327,7 +328,7 @@ int main()
     {
         Engine e;
         e.prepare(48000);
-        e.setProgram(FACTORY[11]);
+        e.setProgram(LEGACY[11]);
         e.hold(true);
         auto x = render(e, 48000 * 3, {{0, 60, 0.8f}, {4800, 60, 0.0f}});
         e.hold(false);
@@ -379,8 +380,8 @@ int main()
     {
         std::vector<uint8_t> bank;
         bool sizes = true;
-        for (int i = 0; i < NFACTORY; i++) {
-            auto a = programToSysex(FACTORY[i], i % 2 == 0, 0, i);
+        for (int i = 0; i < NLEGACY; i++) {
+            auto a = programToSysex(LEGACY[i], i % 2 == 0, 0, i);
             sizes &= a.size() == (i % 2 == 0 ? 4u : 6u) + 1171u + 1u && a.front() == 0xF0 && a.back() == 0xF7;
             for (size_t k = 1; k + 1 < a.size(); k++)
                 sizes &= a[k] < 0x80;
@@ -389,10 +390,10 @@ int main()
         check(sizes, "SysEx out: 1171 packed bytes, every data byte under 0x80, F0 .. F7");
         std::vector<Program> back;
         int n = sysexToPrograms(bank.data(), bank.size(), back);
-        bool same = n == NFACTORY;
+        bool same = n == NLEGACY;
         std::string bad;
-        for (int i = 0; same && i < NFACTORY; i++) {
-            const Program &a = FACTORY[i], &b = back[(size_t)i];
+        for (int i = 0; same && i < NLEGACY; i++) {
+            const Program &a = LEGACY[i], &b = back[(size_t)i];
             same &= std::strcmp(a.name, b.name) == 0 && a.prog[G_LAYER_MODE] == b.prog[G_LAYER_MODE] && a.prog[G_SPLIT_POINT] == b.prog[G_SPLIT_POINT];
             for (int l = 0; l < 2; l++)
                 for (int q = 0; q < NLAYER; q++) {
@@ -462,19 +463,19 @@ int main()
         e.prepare(48000.0);
         std::vector<float> bl(256), br(256);
         auto go = [&](int n) { for (int d = 0; d < n; d += 256) e.render(bl.data(), br.data(), std::min(256, n - d)); };
-        const int N = NFACTORY;
+        const int N = NLEGACY;
         for (int k = 0; k < N; k++) {
             e.allOff(); go(256);
-            e.setProgram(FACTORY[k]);
+            e.setProgram(LEGACY[k]);
             e.noteOn(60, 0.8f); e.noteOn(64, 0.8f);
             go(4800);
-            e.setProgram(FACTORY[(k + 1) % N]);
+            e.setProgram(LEGACY[(k + 1) % N]);
             go(2400);
             e.noteOff(60); e.noteOff(64);
             go(48000 * 12);
             int a = e.voicesSounding();
             e.allOff(); go(256);
-            e.setProgram(FACTORY[(k + 1) % N]);
+            e.setProgram(LEGACY[(k + 1) % N]);
             e.noteOn(60, 0.8f); e.noteOn(64, 0.8f);
             go(7200);
             e.noteOff(60); e.noteOff(64);
@@ -486,7 +487,7 @@ int main()
 #define PSET(p_, k_, v_) (p_).layer[0][k_] = (int16_t)(v_)
 #define ESET(e_, k_, v_) (e_).setParam(0, k_, v_)
 #define NON(n_) e.noteOn(n_, 0.9f)
-#define FACTI(i) FACTORY[i]
+#define FACTI(i) LEGACY[i]
 
     /* crackle and NaN check (as pluginval does): every parameter at random, programs and automation; a NaN fails */
     {
@@ -497,7 +498,7 @@ int main()
         for (int it = 0; it < 120; it++) {
             Engine e;
             e.prepare(48000.0);
-            Program p = FACTI(it % NFACTORY);
+            Program p = FACTI(it % NLEGACY);
             if (it >= 30)
                 for (int k = 0; k < NLAYER; k++) PSET(p, k, rnd(LAYER[k].lo, LAYER[k].hi));
             e.setProgram(p);
@@ -564,7 +565,7 @@ int main()
     {
         auto render = [&](bool mpe, int bendCh, int slideCh) {
             Engine e;
-            e.prepare(48000.0); e.setProgram(FACTORY[0]); e.host(false, 0.0, 120.0, false);
+            e.prepare(48000.0); e.setProgram(LEGACY[0]); e.host(false, 0.0, 120.0, false);
             e.setMpe(mpe);
             e.noteChannel(3);
             e.noteOn(60, 0.8f);
