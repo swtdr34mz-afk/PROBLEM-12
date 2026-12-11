@@ -12,6 +12,7 @@
  * (Programs come in and go out as Prophet 12 SysEx too, for owners of the hardware: WRITE > Import / Export .syx.) */
 #pragma once
 #include "TipsText.h"
+#include "ManualText.h"
 #include "PluginProcessor.h"
 #include "ui/Look.h"
 #include "ui/Render.h"
