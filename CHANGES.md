@@ -9,6 +9,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Your own presets can live in folders now: every subfolder of your preset folder (Bass, Pluck, Pads ...) shows up as its own category in the preset menu <!-- no-announce -->
 
 ## 1.8.1
 - Fix: SysEx import/export now maps Prophet 12 modulation destinations correctly (from Air on they were off by one slot)
