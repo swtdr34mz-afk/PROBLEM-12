@@ -6,6 +6,7 @@
 #include "SwtdWelcome.h"
 #include "WindowSize.h"
 #include "PluginEditor.h"
+#include "SwtdFolder.h"
 
 using namespace pt;
 
@@ -228,7 +229,7 @@ void Problem12Processor::setCompare(bool on)
 
 juce::File Problem12Processor::programFolder()
 {
-    return pdlg::docsOrAppData().getChildFile("PROBLEM 12").getChildFile("Programs");
+    return swtd::folder::of("PROBLEM 12").getChildFile("Programs");
 }
 
 void Problem12Processor::programToXml(const Program &p, juce::XmlElement &x)
@@ -259,7 +260,7 @@ bool Problem12Processor::programFromXml(const juce::XmlElement &x, Program &p)
  * never touched. */
 void Problem12Processor::keepLegacyBank()
 {
-    bool usedBefore = winsize::file("PROBLEM 12").existsAsFile() || pdlg::docsOrAppData().getChildFile("PROBLEM 12").isDirectory();
+    bool usedBefore = winsize::file("PROBLEM 12").existsAsFile() || swtd::folder::of("PROBLEM 12").isDirectory();
     if (!welcome::firstRun("PROBLEM 12", usedBefore))
         return;
     auto folder = programFolder().getChildFile("Legacy");
