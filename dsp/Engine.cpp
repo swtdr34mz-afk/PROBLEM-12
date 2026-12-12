@@ -337,7 +337,7 @@ void Engine::layerKey(int l, int note, float vel, bool down)
             return;
         }
         if (P[L_UNISON]) {
-            unisonUpdate(l, false);
+            unisonUpdate(l, false, true);
             stopNote(l, note);                  /* (a voice the key started before the program switched unison on) */
         } else {
             stopNote(l, note);
@@ -484,6 +484,8 @@ void Engine::startVoice(Voice &v, int l, int key, int note, float vel, float det
         }
     }
     ly.lastPitch = (float)note;
+    if (retrig || fresh)
+        v.starts++;                              /* (a strike: for the tests) */
     if (retrig || fresh) {
         for (int o = 0; o < 4; o++)
             if (P[oscP(o, O_RESET)]) {
@@ -518,13 +520,14 @@ void Engine::releaseVoice(Voice &v)
     v.sus = false;
 }
 
-void Engine::unisonUpdate(int l, bool newKey)
+void Engine::unisonUpdate(int l, bool newKey, bool keyUp)
 {
     Layer &ly = L_[l];
     const int16_t *P = ly.P;
     if (ly.nKeys == 0) {
         stopNote(l, K_UNI);
         ly.anyHeld = false;
+        uniNote[l] = -1;
         return;
     }
     int ka = P[L_KEY_ASSIGN], pick = ly.nKeys - 1;
@@ -536,7 +539,12 @@ void Engine::unisonUpdate(int l, bool newKey)
     }
     int note = ly.keys[pick];
     float vel = ly.keyVel[pick];
-    bool retrig = newKey || ka == KA_LOW_R || ka == KA_HIGH_R || ka == KA_LAST_R;
+    /* a key let go: if the stack still plays the right note, nothing happens; if it falls back to a held key, it
+       moves there legato (it used to strike again on every key let go: fast playing left extra notes behind) */
+    if (keyUp && note == uniNote[l])
+        return;
+    bool retrig = !keyUp && (newKey || ka == KA_LOW_R || ka == KA_HIGH_R || ka == KA_LAST_R);
+    uniNote[l] = note;
     int c = cap(l), b = base(l);
     int n = P[L_UNI_MODE] ? c : 1;
     float det = (float)P[L_UNI_DETUNE] * 0.55f;

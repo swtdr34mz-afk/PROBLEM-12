@@ -42,6 +42,7 @@ constexpr int FBN = 32768;                       /* the feedback line (at the os
 class Engine
 {
 public:
+    long voiceStarts(int i) const { return V[i].starts; }   /* (for the tests) */
     Engine();
     void prepare(double sampleRate);
     void setProgram(const Program &p);
@@ -113,6 +114,7 @@ private:
     };
 
     struct Voice {
+        long starts = 0;                         /* (how often it was struck: for the tests) */
         int layer = -1, note = -1, key = -1;
         int ch = 0;                              /* MPE: its channel; its own bend, pressure, slide (around 0) */
         float mbend = 0.0f, mpress = 0.0f, mslide = 0.0f;
@@ -215,7 +217,8 @@ private:
     void stopNote(int l, int key);
     void startVoice(Voice &v, int l, int key, int note, float vel, float det, bool retrig);
     int findVoice(int l);
-    void unisonUpdate(int l, bool newKey);
+    void unisonUpdate(int l, bool newKey, bool keyUp = false);
+    int uniNote[2] = {-1, -1};                   /* (the note each layer's unison stack plays) */
     void releaseVoice(Voice &v);
     void chunk();
     void clockChunk(int l);
