@@ -344,6 +344,9 @@ void Problem12Processor::prepareToPlay(double sampleRate, int)
 
 void Problem12Processor::handleMidi(const juce::MidiMessage &m)
 {
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, mpeOn && m.getChannel() >= 2))
+        return;
     int tr = (int)std::lround(apvts.getRawParameterValue("transpose")->load()) * 12;
     const int ch = m.getChannel();
     /* MPE switches itself on: the controller's MPE message (RPN 6 on channel 1), or notes held on two member
@@ -532,6 +535,7 @@ void Problem12Processor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("mpe", mpeOn.load(), nullptr);
     state.setProperty("uiView", uiView.load(), nullptr);
     state.setProperty("editLayer", editLayer.load(), nullptr);
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     auto *pg = xml->createNewChildElement("PROBLEM12PROGRAM");
     programToXml(currentProgram(), *pg);
@@ -556,6 +560,7 @@ void Problem12Processor::setStateInformation(const void *data, int sizeInBytes)
     mpeOn = (bool)state.getProperty("mpe", false);
     uiView = juce::jlimit(0, 1, (int)state.getProperty("uiView", 0));
     editLayer = (int)state.getProperty("editLayer", 0);
+    midiLearn.load(state, *this);
     apvts.replaceState(state);
     if (hasProg) {
         for (int l = 0; l < 2; l++)
