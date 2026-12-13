@@ -86,7 +86,6 @@ static const swtd::ManLine kManual[] = {
     { 'H', "Envelopes in one picture", "" },
     { 'P', "A sound's life after you press a key: Attack (how fast it starts), Decay (how fast it falls), Sustain (the level while you hold the key), Release (how long it fades after you let go).", "" },
     { 'H', "Extras", "" },
-    { 'R', "Prophet 12 SysEx", "WRITE > Import... loads Prophet 12 .syx files (programs, banks, all banks). Export .syx sends one back." },
     { 'R', "CC 74", "Moves the cutoff around the knob, not away from it." },
     { 'R', "Section zoom", "Click a section's name: it fills the window. Esc goes back." },
     { 'R', "Any size", "Drag the window's corner. The size is remembered." },

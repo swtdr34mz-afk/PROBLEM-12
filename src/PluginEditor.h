@@ -9,7 +9,7 @@
  * With the mouse: drag up and down (SHIFT: finer), the wheel steps, a double click sets back; a right click on any
  * control: the host's own menu for that parameter (MIDI learn, automation).
  *
- * (Programs come in and go out as Prophet 12 SysEx too, for owners of the hardware: WRITE > Import / Export .syx.) */
+ */
 #pragma once
 #include "TipsText.h"
 #include "ManualText.h"
@@ -66,8 +66,6 @@ public:
     void stepProgram(int d);
     void stepBank(int d);
     void writeDialog();
-    void importPrograms();                       /* Import...: our programs, zips of them, Prophet 12 .syx files */
-    void exportSyx();                            /* Export .syx: the program for a Prophet 12 (its edit buffer) */
     void tapTempo();
     juce::Component *display = nullptr;
     std::vector<double> taps;
