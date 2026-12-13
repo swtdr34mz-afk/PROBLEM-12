@@ -1078,16 +1078,25 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     tgt[S_AIR] = clampf((float)P[L_AIR] + d[MD_AIR], 0.0f, 127.0f) / 127.0f;
     tgt[S_HACK] = clampf((float)P[L_HACK] + d[MD_HACK], 0.0f, 127.0f) / 127.0f;
     tgt[S_DEC] = clampf((float)P[L_DECIMATE] + d[MD_DECIMATE], 0.0f, 127.0f) / 127.0f;
-    tgt[S_DRIVE] = clampf((float)P[L_DRIVE] + d[MD_DRIVE], 0.0f, 127.0f) / 127.0f;
+    {   /* the knobs CUTOFF, RESONANCE and DRIVE eased (two stages of 12 ms): a host sends them a block at a time and the
+           knob moves in steps; this way a sweep is one glide */
+        const float raw[3] = {(float)P[L_CUTOFF], (float)P[L_RESO], (float)P[L_DRIVE]};
+        float ka = v.smOk ? 1.0f - std::exp(-(float)CH / (0.012f * sr)) : 1.0f;
+        for (int j = 0; j < 3; j++) {
+            v.kn[j][0] += (raw[j] - v.kn[j][0]) * ka;
+            v.kn[j][1] += (v.kn[j][0] - v.kn[j][1]) * ka;
+        }
+    }
+    tgt[S_DRIVE] = clampf(v.kn[2][1] + d[MD_DRIVE], 0.0f, 127.0f) / 127.0f;
     /* the low-pass: in its own units (164 semitones up to about 20 kHz), the key (64: a semitone a key), the
      * envelope (127: twelve octaves; VELOCITY adds to it), CC 74 around the knob */
     float keyS = v.p[0] - 60.0f;
     float famt = (float)P[L_FENV_AMT] + d[MD_ELPF_AMT];
     famt += (famt >= 0.0f ? 1.0f : -1.0f) * v.vel * (float)P[L_FVEL];
     famt = clampf(famt, -127.0f, 127.0f);
-    tgt[S_CUT] = (float)P[L_CUTOFF] + d[MD_LPF_CUT] * (164.0f / 127.0f) + (float)P[L_KEYAMT] / 64.0f * keyS + (mpe && v.ch >= 2 ? v.mslide * 2.0f : ctl[10]) * 36.0f + v.vcmCut;
+    tgt[S_CUT] = v.kn[0][1] + d[MD_LPF_CUT] * (164.0f / 127.0f) + (float)P[L_KEYAMT] / 64.0f * keyS + (mpe && v.ch >= 2 ? v.mslide * 2.0f : ctl[10]) * 36.0f + v.vcmCut;
     tgt[S_ENV] = famt / 127.0f * 144.0f;
-    tgt[S_RES] = clampf((float)P[L_RESO] + d[MD_LPF_RES] + v.vcmRes * 127.0f, 0.0f, 127.0f) / 127.0f;
+    tgt[S_RES] = clampf(v.kn[1][1] + d[MD_LPF_RES] + v.vcmRes * 127.0f, 0.0f, 127.0f) / 127.0f;
     tgt[S_HPF] = (float)P[L_HPF_CUT] + d[MD_HPF_CUT] + (float)P[L_HPF_KEY] / 64.0f * keyS * (127.0f / 120.0f);
     tgt[S_HRES] = clampf((float)P[L_HPF_RES] + d[MD_HPF_RES], 0.0f, 140.0f) / 127.0f;
     /* the VCA: its envelope's amount (VELOCITY adds to it), the matrix's VCA as a floor */
@@ -1409,7 +1418,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         }
         if (cur[S_DRIVE] > 0.0005f) {
             float dr = cur[S_DRIVE], g = 1.0f + 22.0f * dr * dr;
-            x = (softT(g * x + 0.12f * dr) - softT(0.12f * dr)) / (1.0f + 0.35f * std::sqrt(g - 1.0f)) * (1.0f + 0.6f * dr);
+            x = (softTAD(g * x + 0.12f * dr, v.adu) - softT(0.12f * dr)) / (1.0f + 0.22f * std::sqrt(g - 1.0f)) * (1.0f + 1.2f * dr);   /* (louder as it drives, evenly: it no longer sags at the top) */
         }
         x += 2e-5f * rndF(v.seed);              /* (the circuit's own hiss: what starts a filter singing) */
         /* the LOW-PASS: the Curtis 4-pole (four OTA stages, the resonance from the last) or the 2-pole */

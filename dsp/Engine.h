@@ -146,6 +146,8 @@ private:
         /* the ramped values */
         float sm[64] = {};
         bool smOk = false;
+        float kn[3][2] = {};
+        float adu = 0.0f;                        /* DRIVE: its last input (ADAA) */                     /* CUTOFF, RESONANCE, DRIVE eased in two stages (no stairs) */
         uint32_t seed = 1, age = 0;
         float dst[NMODDST] = {};
         Fast fast[16];
