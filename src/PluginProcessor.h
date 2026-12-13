@@ -8,13 +8,16 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "Engine.h"
+#include "SwtdMidiLearn.h"
 #include "Presets.h"
 #include "SwtdRemote.h"
 #include "ui/Render.h"
 
-class Problem12Processor : public juce::AudioProcessor
+class Problem12Processor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     Problem12Processor();
     ~Problem12Processor() override = default;
 
