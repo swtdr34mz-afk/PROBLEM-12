@@ -32,6 +32,7 @@
 #include "Params.h"
 #include "Waves.h"
 #include "swtd_vcm.h"
+#include "AnalogOut.h"
 #include <vector>
 
 namespace pt
@@ -205,6 +206,7 @@ private:
     int noteCh = 0;
     float chBend[17] = {}, chPress[17] = {}, chSlide[17] = {};
     float dcK = 0.999f;
+    swtdout::AnalogOut aout;                 /* the output stage (warmth, high guard, limiter) */
     bool susOn = false, holdOn = false;
     bool hostPlaying = false, hostSync = true;
     double hostPpq = 0.0, hostBpm = 120.0;

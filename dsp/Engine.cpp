@@ -171,6 +171,7 @@ void Engine::prepare(double sampleRate)
     sr = (float)sampleRate;
     csr = sr * (float)os;
     dcK = 1.0f - 2.0f * PI * 8.0f / sr;
+    aout.prepare(sr);
     dlyN = 1;
     while (dlyN < (int)(sr * 1.02f) + 8)
         dlyN <<= 1;
@@ -667,6 +668,7 @@ void Engine::allOff()
 }
 void Engine::panic()
 {
+    aout.reset();
     allOff();
     for (auto &v : V) {
         for (auto &e : v.e) {
@@ -1016,20 +1018,21 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     modulate(v, ly, src);
     const float *d = v.dst;
 
-    /* SLOP: each oscillator's own slow wander */
+    /* SLOP: each oscillator's own slow wander - as on OBERBUERGERMEISTER: a new aim every 1.5 to 4 s, followed over
+       about a second (never a jitter: oscillators jittering together wobble), a trace of it always there (0.4 cents);
+       SLOP widens it */
     float slop = clampf((float)P[L_SLOP] + d[MD_SLOP], 0.0f, 127.0f) / 127.0f;
-    if (slop > 0.0f) {
+    {
         if (--v.drn <= 0) {
             for (int o = 0; o < 4; o++)
-                v.dt[o] = rndF(v.seed) * 16.0f * slop;
-            v.drn = (int)((0.15f + 0.45f * (float)(rndU(v.seed) & 1023u) / 1023.0f) / dt);
+                v.dt[o] = rndF(v.seed);
+            v.drn = (int)((1.5f + 2.5f * (float)(rndU(v.seed) & 1023u) / 1023.0f) / dt);
         }
-        float kd = 1.0f - std::exp(-dt / 0.22f);
+        float kd = 1.0f - std::exp(-dt / 1.2f);
         for (int o = 0; o < 4; o++)
             v.dr[o] += (v.dt[o] - v.dr[o]) * kd;
-    } else
-        for (float &x : v.dr)
-            x = 0.0f;
+    }
+    const float wand = 0.4f + 16.0f * slop;
     /* glide */
     for (int o = 0; o < 4; o++) {
         if (v.gr[o] > 0.0f) {
@@ -1050,7 +1053,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     for (int o = 0; o < 4; o++) {
         int shp = P[oscP(o, O_SHAPE)];
         float n = (P[oscP(o, O_KEY)] ? v.p[o] + (float)(P[oscP(o, O_PITCH)] - 36) : (float)(P[oscP(o, O_PITCH)] + 24)) +
-                  (float)P[oscP(o, O_FINE)] * 0.01f + (v.dr[o] + v.uniDet + v.vcmC[o]) * 0.01f + bendS + d[MD_O1_FREQ + o] +
+                  (float)P[oscP(o, O_FINE)] * 0.01f + (v.dr[o] * wand + v.uniDet + v.vcmC[o]) * 0.01f + bendS + d[MD_O1_FREQ + o] +
                   d[MD_OALL_FREQ];
         float inc = minf(hzOf(n) * ics, 0.45f);
         float fm = clampf((float)P[oscP(o, O_FM)] + d[MD_O1_FM + o] + d[MD_OALL_FM], 0.0f, 127.0f) / 127.0f;
@@ -1657,18 +1660,13 @@ void Engine::chunk()
         ly.dcR = flushDn(ly.dcR);
         ly.lastOut = 0.5f * (bufL[l][CH - 1] + bufR[l][CH - 1]);
     }
-    /* the output stage: clean up to -1 dB, then rounding off softly into 0 dB (never a hard digital over) */
-    auto ceil = [](float x) {
-        float a = std::fabs(x);
-        if (a <= 0.89f)
-            return x;
-        float y = 0.89f + 0.11f * softT((a - 0.89f) * (1.0f / 0.11f));
-        return x < 0.0f ? -y : y;
-    };
+    /* the output stage (AnalogOut.h, as OBERBUERGERMEISTER's): a little low weight, highs guarded, a limiter that rides
+       the gain - a big chord comes out quieter, never distorted */
     for (int s = 0; s < CH; s++) {
-        outL[s] = ceil(bufL[0][s] + bufL[1][s]);
-        outR[s] = ceil(bufR[0][s] + bufR[1][s]);
+        outL[s] = bufL[0][s] + bufL[1][s];
+        outR[s] = bufR[0][s] + bufR[1][s];
     }
+    aout.process(outL, outR, CH);
 }
 
 void Engine::render(float *L, float *R, int n)
