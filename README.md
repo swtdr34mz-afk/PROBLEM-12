@@ -42,9 +42,8 @@ Klick auf den Programmnamen öffnet die Programme. Ziehen hoch/runter (SHIFT: fe
 Klick auf einen Knopf mit Auswahl (Shape, Destination, Source …) öffnet die Liste. Klick auf einen Sektionsnamen zoomt
 die Sektion. **Rechtsklick** auf jeden Regler: das Menü der DAW (MIDI Learn, Automation).
 
-WRITE speichert eigene Sounds (`Dokumente/PROBLEM 12/Programs/`). Im WRITE-Fenster: **Import...** nimmt auch
-Prophet-12-SysEx (`.syx`: ein Programm, eine Bank oder alle Bänke, auch im ZIP) – jede Bank landet als eigener Ordner
-unter PROGRAMS; **Export .syx** schreibt das aktuelle Programm als Prophet-12-Edit-Buffer zum Senden an die Hardware.
+WRITE speichert eigene Sounds (`Dokumente/PROBLEM 12/Programs/`). Im WRITE-Fenster: **Import...** holt Programme
+(`.problem12` oder ein ZIP davon).
 
 - **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
 
