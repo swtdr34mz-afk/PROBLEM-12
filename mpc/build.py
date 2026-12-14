@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 NAME = "PROBLEM 12"
 SLUG = "PROBLEM12"
-ENGINE = ["dsp/Engine.cpp", "dsp/Engine.h", "dsp/Params.cpp", "dsp/Params.h", "dsp/Presets.cpp", "dsp/Presets.h",
+ENGINE = ["dsp/Engine.cpp", "dsp/AnalogOut.h", "dsp/Engine.h", "dsp/Params.cpp", "dsp/Params.h", "dsp/Presets.cpp", "dsp/Presets.h",
           "dsp/Dsp.h", "dsp/Waves.cpp", "dsp/Waves.h", "dsp/swtd_vcm.h"]
 
 
