@@ -470,9 +470,10 @@ void Problem12Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
         auto run = [&](const Command &c) {
             if (c.c == C_HOLD)
                 engine.hold(c.a != 0);
-            else if (c.c == C_PANIC)
+            else if (c.c == C_PANIC) {
                 engine.panic();
                 std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
+            }
         };
         for (int i = 0; i < n1; i++)
             run(cmds[(size_t)(s1 + i)]);
