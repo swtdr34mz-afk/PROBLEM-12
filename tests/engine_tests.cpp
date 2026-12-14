@@ -213,6 +213,7 @@ int main()
                 L[oscP(0, O_SHMOD)] = (int16_t)shm;
                 L[oscP(0, O_LEVEL)] = 127;
                 L[oscP(1, O_SHAPE)] = SH_OFF;
+                L[L_VCM] = 0;                    /* (the pitch exact: VCM's voice cards off) */
                 Engine e;
                 e.prepare(48000);
                 e.setProgram(p);
