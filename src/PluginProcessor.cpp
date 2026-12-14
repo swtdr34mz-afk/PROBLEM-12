@@ -155,7 +155,6 @@ void Problem12Processor::applyProgram(const Program &p, bool toHost)
         pending = p;
         live = p;
     }
-    pendingSet.store(true);
     if (toHost) {
         for (int l = 0; l < 2; l++)
             for (int i = 0; i < NLAYER; i++) {
@@ -166,6 +165,8 @@ void Problem12Processor::applyProgram(const Program &p, bool toHost)
             if (i != G_EDIT_B)
                 pparam[i]->setValueNotifyingHost(pparam[i]->convertTo0to1((float)p.prog[i]));
     }
+    /* (the parameters first, the flag last: no block takes the new program with the old values) */
+    pendingSet.store(true);
 }
 
 void Problem12Processor::setCurrentProgram(int index)
@@ -340,6 +341,7 @@ void Problem12Processor::prepareToPlay(double sampleRate, int)
     pendingSet.store(true);
     sentVoices = -1;
     lastGain = -1.0f;
+    std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
 }
 
 void Problem12Processor::handleMidi(const juce::MidiMessage &m)
@@ -407,6 +409,7 @@ void Problem12Processor::handleMidi(const juce::MidiMessage &m)
         }
     } else if (m.isAllNotesOff() || m.isAllSoundOff())
         engine.allOff();
+        std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
 }
 
 void Problem12Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
@@ -422,16 +425,24 @@ void Problem12Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
     }
     if (pendingSet.exchange(false)) {
         Program p;
+        bool got = false;
         {
-            juce::SpinLock::ScopedLockType lock(progLock);
-            p = pending;
+            juce::SpinLock::ScopedTryLockType lock(progLock);   /* (never wait for the message thread here) */
+            if (lock.isLocked()) {
+                p = pending;
+                got = true;
+            }
         }
-        engine.setProgram(p);
-        for (int l = 0; l < 2; l++)
-            for (int i = 0; i < NLAYER; i++)
-                sentL[l][i] = p.layer[l][i];
-        for (int i = 0; i < NPROGRAM; i++)
-            sentP[i] = p.prog[i];
+        if (!got)
+            pendingSet.store(true);                              /* busy: the next block */
+        else {
+            engine.setProgram(p);
+            for (int l = 0; l < 2; l++)
+                for (int i = 0; i < NLAYER; i++)
+                    sentL[l][i] = p.layer[l][i];
+            for (int i = 0; i < NPROGRAM; i++)
+                sentP[i] = p.prog[i];
+        }
     }
     for (int l = 0; l < 2; l++)
         for (int i = 0; i < NLAYER; i++) {
@@ -459,8 +470,10 @@ void Problem12Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
         auto run = [&](const Command &c) {
             if (c.c == C_HOLD)
                 engine.hold(c.a != 0);
-            else if (c.c == C_PANIC)
+            else if (c.c == C_PANIC) {
                 engine.panic();
+                std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
+            }
         };
         for (int i = 0; i < n1; i++)
             run(cmds[(size_t)(s1 + i)]);
@@ -483,7 +496,6 @@ void Problem12Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
     engine.host(playing, ppq, bpm, sync);
 
     uiMidi.removeNextBlockOfMessages(midi, n);
-    keyboardState.processNextMidiBuffer(midi, 0, n, true);
 
     int done = 0;
     for (const auto meta : midi) {
@@ -530,6 +542,7 @@ void Problem12Processor::getStateInformation(juce::MemoryBlock &destData)
 {
     auto state = apvts.copyState();
     state.setProperty("program", program, nullptr);
+    state.setProperty("programName", getProgramName(program), nullptr);   /* (found by name if the list changed) */
     state.setProperty("uiScale", (double)uiScale.load(), nullptr);
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     state.setProperty("mpe", mpeOn.load(), nullptr);
@@ -555,6 +568,17 @@ void Problem12Processor::setStateInformation(const void *data, int sizeInBytes)
     }
     auto state = juce::ValueTree::fromXml(*xml);
     program = (int)state.getProperty("program", 0);
+    if (state.hasProperty("programName")) {   /* (a preset added or removed keeps the right one) */
+        const auto want = state.getProperty("programName").toString();
+        if (getProgramName(program) != want)
+            for (int i = 0; i < programCount(); i++)
+                if (getProgramName(i) == want) {
+                    program = i;
+                    break;
+                }
+    }
+    state.removeProperty("programName", nullptr);
+    program = juce::jlimit(0, juce::jmax(0, programCount() - 1), program);   /* (never past the list: COMPARE reads it) */
     uiScale = (float)(double)state.getProperty("uiScale", 0.9);
     uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
     mpeOn = (bool)state.getProperty("mpe", false);
