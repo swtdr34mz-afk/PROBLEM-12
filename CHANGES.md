@@ -9,6 +9,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.8.17
 - Mac: the download is back (the previous version was released without it). <!-- no-announce -->
 
 ## 1.8.16
