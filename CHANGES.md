@@ -12,6 +12,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- MPC: the pages now use the panel's own knobs and buttons, as on the VST3.
 
 ## 1.8.17
 - Mac: the download is back (the previous version was released without it). <!-- no-announce -->
