@@ -19,6 +19,7 @@
  *   p12_skin_render <out folder> */
 #include "Params.h"
 #include "ui/Look.h"
+#include "ui/Render.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 using namespace juce;
@@ -392,11 +393,13 @@ Image drawCtl(const Image &bg, const Ctl &c, Rectangle<int> r, int index, int st
     if (c.kind == Ctl::knob) {
         float pos = steps > 1 ? (float)index / (float)(steps - 1) : 0.0f;
         auto kr = Rectangle<float>(c.ks, c.ks).withCentre({c.x, c.y});
-        drawKnobBody(g, kr, seedOf(c), false);
-        drawKnobPointer(g, kr, pos, false);
+        rvart::knobBody(g, kr, seedOf(c), rvart::BLACK);   /* the panel's own pot (src/ui/Render.cpp) */
+        rvart::knobPointer(g, kr, pos, 2.45f / MathConstants<float>::pi, rvart::BLACK, seedOf(c));
     } else {
         bool lit = !c.cycle && index > 0;
-        drawButton(g, Rectangle<float>(BW, BH).withCentre({c.x, c.y}), lit, false, false, seedOf(c));
+        auto cap = Rectangle<float>(BW, BH).withCentre({c.x, c.y});
+        rvart::buttonBody(g, cap, 1, false, seedOf(c));   /* the panel's own cap, lit from inside */
+        drawButtonLight(g, cap, lit, false, false);
         if (c.cycle) {                   /* (a cycling button: its value on the cap) */
             g.setColour(col::legend);
             g.setFont(font(Face::title, 12.5f));
@@ -523,7 +526,9 @@ int main(int argc, char **argv)
                         ig.drawText(String((int)k + 1), box, Justification::centred, false);
                     } else {
                         ig.addTransform(AffineTransform::translation((float)-r.getX(), (float)-r.getY()));
-                        drawButton(ig, Rectangle<float>(BW, BH).withCentre(s.r[k].getCentre()), on != 0, false, false, 700 + si * 10 + (int)k);
+                        auto cap = Rectangle<float>(BW, BH).withCentre(s.r[k].getCentre());
+                        rvart::buttonBody(ig, cap, 1, false, 700 + si * 10 + (int)k);
+                        drawButtonLight(ig, cap, on != 0, false, false);
                     }
                     String f = tag + "_sel" + String(si) + "_" + String((int)k) + (on ? "_on.png" : "_off.png");
                     writePng(im, dir.getChildFile(f));
