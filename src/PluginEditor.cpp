@@ -1767,7 +1767,7 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
 }
 
 /* the "?": right beside the PHONE button, the same place in every plugin */
-void Problem12Editor::placeHelp() { help.placeBesidePhone({1522.0f, 12.0f, 96.0f, 24.0f}, (float)Problem12Panel::W, (float)Problem12Panel::H); }
+void Problem12Editor::placeHelp() { help.place(1638.5f / (float)Problem12Panel::W, 24.0f / (float)Problem12Panel::H, 20.0f / (float)Problem12Panel::W); }   /* ? + Ko-fi centred between PHONE and the side cheek */
 
 void Problem12Editor::resized()
 {
