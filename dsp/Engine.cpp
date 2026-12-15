@@ -3,6 +3,9 @@
 #include "Engine.h"
 #include <algorithm>
 
+#ifndef RES_TOP_CUT
+#define RES_TOP_CUT 0.4f
+#endif
 namespace pt
 {
 /* ------------------------------------------------------------------ tables --- */
@@ -1428,6 +1431,11 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         float u = cur[S_CUT] + cur[S_ENV] * v.e[E_LPF].v + fCut;
         float hz = minf(440.0f * fexp2((clampf(u, -20.0f, 175.0f) - 98.0f) * (1.0f / 12.0f)), wmax);
         float res = cur[S_RES], y;
+        {   /* the resonance gives out towards the very top, as an analogue filter's does: no piercing whistle with the
+             * LPF and RESONANCE all the way up (from 10 kHz to 17.5 kHz; self-oscillation below as before) */
+            float t = clampf((std::log2(maxf(hz, 1.0f)) - 13.29f) * (1.0f / 0.81f), 0.0f, 1.0f);
+            res *= 1.0f - RES_TOP_CUT * t * (2.0f - t);
+        }
         if (lpfPole4) {
             float g = 1.0f - fexp2(-wk * hz * 1.4427f * 1.06f), k = res * 1.22f;
             float fb = 0.5f * (v.f[3] + v.ffb);
