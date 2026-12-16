@@ -967,7 +967,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     {
         const swtd_vcm_card_t *cd = &ly.vcm[(int)(&v - V) * 4];
         for (int o = 0; o < 4; o++)
-            v.vcmC[o] = cd[o].cents;
+            v.vcmC[o] = cd[o].cents, v.vcmT[o] = cd[o].track;
         v.vcmCut = cd[0].cutoff * 12.0f; v.vcmRes = cd[0].reso; v.vcmEnv = cd[0].env; v.vcmLvl = cd[0].level;
     }
     const float ics = 1.0f / csr;
@@ -1056,7 +1056,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     for (int o = 0; o < 4; o++) {
         int shp = P[oscP(o, O_SHAPE)];
         float n = (P[oscP(o, O_KEY)] ? v.p[o] + (float)(P[oscP(o, O_PITCH)] - 36) : (float)(P[oscP(o, O_PITCH)] + 24)) +
-                  (float)P[oscP(o, O_FINE)] * 0.01f + (v.dr[o] * wand + v.uniDet + v.vcmC[o]) * 0.01f + bendS + d[MD_O1_FREQ + o] +
+                  (float)P[oscP(o, O_FINE)] * 0.01f + (v.dr[o] * wand + v.uniDet + v.vcmC[o] + v.vcmT[o] * (v.p[o] - 60.0f) * (1.0f / 12.0f)) * 0.01f + bendS + d[MD_O1_FREQ + o] +
                   d[MD_OALL_FREQ];
         float inc = minf(hzOf(n) * ics, 0.45f);
         float fm = clampf((float)P[oscP(o, O_FM)] + d[MD_O1_FM + o] + d[MD_OALL_FM], 0.0f, 127.0f) / 127.0f;
