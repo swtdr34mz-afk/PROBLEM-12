@@ -127,7 +127,7 @@ private:
         BlRing ring[4], subRing;
         float nRed[4] = {}, nPrev[4] = {};
         float dr[4] = {}, dt[4] = {};
-        float vcmC[4] = {}, vcmCut = 0.0f, vcmRes = 0.0f, vcmEnv = 1.0f, vcmLvl = 1.0f;   /* its VCM card */
+        float vcmC[4] = {}, vcmT[4] = {}, vcmCut = 0.0f, vcmRes = 0.0f, vcmEnv = 1.0f, vcmLvl = 1.0f;   /* its VCM card */
         int drn = 0;
         Env e[4];
         float lph[4] = {}, lsh[4] = {}, lslew[4] = {}, lout[4] = {};
