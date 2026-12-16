@@ -1,9 +1,6 @@
 # PROBLEM 12 – changes
 
 The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
-- New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
-- New: the Mac app has its own icon. <!-- no-announce -->
-- Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
 - Finer knobs and a more lived-in panel: every knob and button worn its own way, fine dust and lint between the parts, the studio light on a finely grained black panel and in the displays' glass
 - [minor] A tidier panel the oscillators and the delays are chosen with four buttons each, like the LFOs, and a small display beside them shows all four at a glance
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
@@ -12,6 +9,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
+- New: the Mac app has its own icon. <!-- no-announce -->
+- Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
 
 ## 1.8.19
 - Filter: the resonance gives out towards the very top, as an analogue filter's does - no piercing whistle with the LPF and RESONANCE all the way up. Self-oscillation below 10 kHz plays as before. <!-- no-announce -->
