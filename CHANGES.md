@@ -9,6 +9,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.8.20
 - New: a small Ko-fi button beside the ? (and "Support me on Ko-fi" in its menu). <!-- no-announce -->
 - New: the Mac app has its own icon. <!-- no-announce -->
 - Fix: built with JUCE 8.0.15 (window under Wine). <!-- no-announce -->
