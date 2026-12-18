@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
@@ -108,7 +109,7 @@ public:
                 startV = ip->get();
             else
                 startV = (int)std::lround(p->getValue() * 1000.0f);
-            p->beginChangeGesture();
+            swtd::gestureBegin(p);
         }
     }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -152,7 +153,7 @@ public:
         }
         if (!endless)
             if (auto *p = target())
-                p->endChangeGesture();
+                swtd::gestureEnd(p);
         if (clickList && !moved && !endless)
             if (auto *ip = dynamic_cast<juce::AudioParameterInt *>(target ? target() : nullptr)) {
                 juce::PopupMenu m;
@@ -165,9 +166,9 @@ public:
                                     if (self == nullptr || r <= 0)
                                         return;
                                     if (auto *q = dynamic_cast<juce::AudioParameterInt *>(self->target())) {
-                                        q->beginChangeGesture();
+                                        swtd::gestureBegin(q);
                                         q->setValueNotifyingHost(q->convertTo0to1((float)(lo + r - 1)));
-                                        q->endChangeGesture();
+                                        swtd::gestureEnd(q);
                                     }
                                     if (self->onTouch)
                                         self->onTouch();
@@ -176,7 +177,7 @@ public:
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
-        int d = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int d = swtd::wheelSteps(this, w);
         if (d == 0)
             return;
         if (onTouch)
@@ -188,12 +189,11 @@ public:
             return;
         }
         if (auto *p = target()) {
-            p->beginChangeGesture();
             if (auto *ip = dynamic_cast<juce::AudioParameterInt *>(p))
                 p->setValueNotifyingHost(p->convertTo0to1((float)juce::jlimit(ip->getRange().getStart(), ip->getRange().getEnd(), ip->get() + d)));
             else
                 p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, p->getValue() + 0.01f * (float)d));
-            p->endChangeGesture();
+            swtd::gestureTouch(this, p);
         }
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
@@ -201,9 +201,9 @@ public:
         if (endless || e.mods.isPopupMenu())
             return;
         if (auto *p = target()) {
-            p->beginChangeGesture();
+            swtd::gestureBegin(p);
             p->setValueNotifyingHost(p->getDefaultValue());
-            p->endChangeGesture();
+            swtd::gestureEnd(p);
         }
     }
 
@@ -449,7 +449,7 @@ public:
         moved = false;
         hotColumn = c;
         if (auto *p = panel.fieldParam(c))
-            p->beginChangeGesture();
+            swtd::gestureBegin(p);
         repaint();
     }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -478,7 +478,7 @@ public:
         if (dragCol < 0)
             return;
         if (auto *p = panel.fieldParam(dragCol))
-            p->endChangeGesture();
+            swtd::gestureEnd(p);
         if (!moved && !e.mods.isPopupMenu()) {
             auto tabs = panel.tabs();
             int t = juce::jlimit(0, juce::jmax(0, (int)tabs.size() - 1), panel.tab);
@@ -493,15 +493,15 @@ public:
         if (c < 0 || e.mods.isPopupMenu())
             return;
         if (auto *p = panel.fieldParam(c)) {
-            p->beginChangeGesture();
+            swtd::gestureBegin(p);
             p->setValueNotifyingHost(p->getDefaultValue());
-            p->endChangeGesture();
+            swtd::gestureEnd(p);
         }
     }
     void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &w) override
     {
         int c = columnAt(e.position);
-        int d = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+        int d = swtd::wheelSteps(this, w);
         if (c < 0 || d == 0)
             return;
         hotColumn = c;
@@ -1406,10 +1406,10 @@ void Panel::turnField(int c, int d)
         return;
     auto *p = f.param ? f.param() : nullptr;
     if (p)
-        p->beginChangeGesture();
+        swtd::gestureBegin(p);
     f.set(juce::jlimit(f.lo, f.hi, f.get() + d));
     if (p)
-        p->endChangeGesture();
+        swtd::gestureEnd(p);
     if (auto *dsp = dynamic_cast<Display *>(display)) {
         dsp->hotColumn = c;
         dsp->repaint();
@@ -1473,10 +1473,10 @@ void Panel::fieldMenu(int c, juce::Rectangle<int> screen)
                         if (!self || r <= 0)
                             return;
                         if (p)
-                            p->beginChangeGesture();
+                            swtd::gestureBegin(p);
                         f.set(f.lo + r - 1);
                         if (p)
-                            p->endChangeGesture();
+                            swtd::gestureEnd(p);
                     });
 }
 
