@@ -69,6 +69,8 @@ juce_add_binary_data(Problem12Data SOURCES
     fonts/FiraSans-Bold.ttf
     fonts/FiraSans-ExtraBold.ttf
     fonts/AnonymousPro-Bold.ttf
+    fonts/UncialAntiqua-Regular.ttf
+    fonts/ZenDots-Regular.ttf
     res/swtdr34mz-tag.png)
 
 set(P12_ENGINE dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp dsp/Waves.cpp dsp/Syx.cpp)

@@ -11,7 +11,7 @@ namespace p12ui
  * statics: those are freed while the host unloads the DLL, under Windows' loader lock (PROPHET 67's lesson) */
 struct Store
 {
-    juce::Typeface::Ptr t[4];
+    juce::Typeface::Ptr t[6];
     juce::Image tag;
     std::map<int, juce::Image> coat;
     std::map<int64_t, juce::Image> knobs;          /* (the rendered knob bodies, by size and variant) */
@@ -25,6 +25,8 @@ static Store &get()
         store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
+        store->t[4] = juce::Typeface::createSystemTypefaceFor(BinaryData::UncialAntiquaRegular_ttf, BinaryData::UncialAntiquaRegular_ttfSize);
+        store->t[5] = juce::Typeface::createSystemTypefaceFor(BinaryData::ZenDotsRegular_ttf, BinaryData::ZenDotsRegular_ttfSize);
         store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     }
     return *store;
@@ -44,6 +46,34 @@ float textWidth(const juce::Font &f, const juce::String &t)
     juce::GlyphArrangement ga;
     ga.addLineOfText(f, t, 0.0f, 0.0f);
     return ga.getBoundingBox(0, -1, true).getWidth();
+}
+
+void drawName(juce::Graphics &g, juce::Rectangle<float> r, juce::Justification j)
+{
+    using namespace juce;
+    auto line = [](Face f, float size, const String &t) {
+        GlyphArrangement ga;
+        ga.addLineOfText(font(f, size).withExtraKerningFactor(0.015f), t, 0.0f, 0.0f);
+        Path p;
+        ga.createPath(p);
+        return p;
+    };
+    /* (both on one base line; the 12 as tall as the b and the l, so the two hold together) */
+    auto word = line(Face::name, 100.0f, "problem"), num = line(Face::number, 100.0f, "12");
+    auto w = word.getBounds(), n = num.getBounds();
+    const float tall = -w.getY(), k = tall * 0.94f / n.getHeight();
+    num.applyTransform(AffineTransform::translation(-n.getX(), -n.getBottom()).scaled(k).translated(w.getRight() + tall * 0.42f, 0.0f));
+    auto both = w.getUnion(num.getBounds());
+    auto fit = RectanglePlacement(j == Justification::centredLeft ? RectanglePlacement::xLeft | RectanglePlacement::yMid : RectanglePlacement::centred)
+                   .getTransformToFit(both, r);
+    /* printed: a hair of the ink's own thickness, dark on the side away from the lamp */
+    g.setColour(Colours::black.withAlpha(0.45f));
+    g.fillPath(word, fit.translated(0.5f, 0.6f));
+    g.fillPath(num, fit.translated(0.5f, 0.6f));
+    g.setColour(col::legend);
+    g.fillPath(word, fit);
+    g.setColour(col::glow);
+    g.fillPath(num, fit);
 }
 
 Look::Look()

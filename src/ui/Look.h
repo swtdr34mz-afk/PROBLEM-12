@@ -28,7 +28,7 @@ const juce::Colour panel{0xff303236}, glow{0xff45d6e6}, glowPrint{0xff38bccb}, l
 const juce::Colour red = glow, redPrint = glowPrint, redLed = glowLed;
 }
 
-enum class Face { label, title, logo, mono };
+enum class Face { label, title, logo, mono, name, number };
 
 struct UiResources
 {
@@ -37,6 +37,8 @@ struct UiResources
 };
 juce::Font font(Face f, float height);
 float textWidth(const juce::Font &, const juce::String &);
+/* the instrument's name: round pen-drawn small letters and a broad technical 12, centred in r as large as it holds */
+void drawName(juce::Graphics &, juce::Rectangle<float> r, juce::Justification = juce::Justification::centred);
 
 class Look : public juce::LookAndFeel_V4
 {

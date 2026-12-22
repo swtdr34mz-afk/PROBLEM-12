@@ -682,7 +682,7 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
     auto metal = all.withTrimmedLeft(CAP).withTrimmedRight(CAP);
     if (collecting) {                             /* (the sections' names only) */
         szoom::record({OV_BEZEL.getX() - 14.0f, 44.0f, OV_BEZEL.getWidth() + 28.0f, 300.0f},
-                      {OV_BEZEL.getCentreX() - 110.0f, 52.0f, 220.0f, 36.0f});
+                      {OV_BEZEL.getCentreX() - 140.0f, 42.0f, 280.0f, 48.0f});
         for (auto &p : ovPrint)
             if (p.kind == Print::BAR && p.r.getHeight() >= 2.0f) {
                 const float bottom = p.size > 100.0f ? p.size : p.r.getY() < 100.0f ? 330.0f : 748.0f;
@@ -736,31 +736,11 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
     /* the end cheeks: oiled wood */
     drawWood(g, {0.0f, 0.0f, CAP, (float)H}, 11, true);          /* (wooden end cheeks, as a classic poly's) */
     drawWood(g, {(float)W - CAP, 0.0f, CAP, (float)H}, 23, false);
-    /* the name over the display: engraved, cream and cyan */
-    {
-        auto lf = font(Face::logo, 26.0f).withExtraKerningFactor(0.22f);
-        auto nf = font(Face::logo, 26.0f).withExtraKerningFactor(0.06f);
-        const float wName = textWidth(lf, "PROBLEM"), wNum = textWidth(nf, "12"), gap = 14.0f;
-        const float x0 = OV_BEZEL.getCentreX() - (wName + gap + wNum) * 0.5f;
-        auto pr = Rectangle<float>(x0, 54.0f, wName + 8.0f, 32.0f);
-        auto nr = Rectangle<float>(x0 + wName + gap, 54.0f, wNum + 8.0f, 32.0f);
-        g.setFont(lf);
-        g.setColour(Colours::black.withAlpha(0.6f));
-        g.drawText("PROBLEM", pr.translated(0.0f, -1.0f), Justification::centredLeft, false);
-        g.setColour(col::legend);
-        g.drawText("PROBLEM", pr, Justification::centredLeft, false);
-        g.setFont(nf);
-        g.setColour(Colours::black.withAlpha(0.6f));
-        g.drawText("12", nr.translated(0.0f, -1.0f), Justification::centredLeft, false);
-        g.setColour(col::glow);
-        g.drawText("12", nr, Justification::centredLeft, false);
-        /* a thin cyan rule under the name, broken where the lamp does not reach */
-        g.setColour(col::glowPrint.withAlpha(0.5f));
-        g.fillRect(x0, 88.0f, wName + gap + wNum, 1.0f);
-    }
+    /* the name over the display */
+    drawName(g, {OV_BEZEL.getX(), 46.0f, OV_BEZEL.getWidth(), 38.0f});
     /* (the display and the program buttons: a section too, its name the logo) */
     szoom::record({OV_BEZEL.getX() - 14.0f, 44.0f, OV_BEZEL.getWidth() + 28.0f, 300.0f},
-                  {OV_BEZEL.getCentreX() - 110.0f, 52.0f, 220.0f, 36.0f});
+                  {OV_BEZEL.getCentreX() - 140.0f, 42.0f, 280.0f, 48.0f});
 
     for (auto &p : ovPrint) {
         switch (p.kind) {
