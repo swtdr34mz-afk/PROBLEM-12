@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 2.3
 - MPC: the pages in the panel's new look: black and cyan, one lamp and real shadows, the new name; larger knobs and buttons spread over the whole screen
 - MPC, fixed: on the ENV page the lower knobs were labelled as the low-pass envelope's whichever envelope was chosen
 
