@@ -1,15 +1,14 @@
 # PROBLEM 12 – changes
 
 The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
-- [minor] A new look closer to the classic layout: cyan section bars, wooden end cheeks, the modulation section beside the LFOs and the display in the middle, feedback in its own section before the delay
-- Finer knobs and a more lived-in panel: every knob and button worn its own way, fine dust and lint between the parts, the studio light on a finely grained black panel and in the displays' glass
-- [minor] A tidier panel the oscillators and the delays are chosen with four buttons each, like the LFOs, and a small display beside them shows all four at a glance
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the
 Discord post follow.
 
 ## Unreleased
+- [minor] A new look closer to the classic layout: section names in thin cyan outlines, wooden end cheeks, the modulation section beside the LFOs and the display in the middle, feedback in its own section before the delay
+- One colour for everything that glows: buttons, LEDs and displays in cyan, with a new, softer reflection in the displays' glass
 
 ## 2.1
 - The window opens smaller the first time: at most 70 % of the screen, so it fits inside a DAW's own frame; a size you have set yourself stays as it is <!-- no-announce -->

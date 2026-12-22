@@ -288,7 +288,7 @@ public:
     void paint(juce::Graphics &g) override
     {
         for (size_t i = 0; i < at.size(); i++)
-            drawLedRed(g, at[i] - getPosition().toFloat(), 7.0f, shown[i]);
+            drawLedSmall(g, at[i] - getPosition().toFloat(), 7.0f, shown[i]);
     }
     /* each LED's place on the panel and how lit it is (for its glow in a dim room) */
     void each(const std::function<void(juce::Point<float>, float)> &f) const
@@ -1688,7 +1688,7 @@ void Panel::paintOverChildren(juce::Graphics &g)
         auto glow = [&](juce::Point<float> p, float lvl, float size) {
             if (lvl < 0.05f) return;
             float rad = size + 16.0f * dark;
-            g.setGradientFill(juce::ColourGradient(Colour(0xffff3a1e).withAlpha(juce::jmin(1.0f, 0.5f * lvl * dark)), p.x, p.y, Colour(0x00ff3a1e), p.x + rad, p.y, true));
+            g.setGradientFill(juce::ColourGradient(Colour(0xff22cfe4).withAlpha(juce::jmin(1.0f, 0.5f * lvl * dark)), p.x, p.y, Colour(0x0022cfe4), p.x + rad, p.y, true));
             g.fillEllipse(p.x - rad, p.y - rad, 2 * rad, 2 * rad);
         };
         for (auto *c : overPage.getChildren()) {
@@ -1699,9 +1699,9 @@ void Panel::paintOverChildren(juce::Graphics &g)
                     glow(b->getBounds().toFloat().getCentre(), 1.0f, 16.0f);
             }
         }
-        if (display != nullptr) {                /* (the display's amber glow) */
+        if (display != nullptr) {                /* (the display's glow) */
             auto db = display->getBounds().toFloat();
-            g.setGradientFill(juce::ColourGradient(Colour(0xffffa733).withAlpha(0.12f * dark), db.getCentreX(), db.getCentreY(), Colour(0x00ffa733),
+            g.setGradientFill(juce::ColourGradient(Colour(0xff45d6e6).withAlpha(0.12f * dark), db.getCentreX(), db.getCentreY(), Colour(0x0045d6e6),
                                                    db.getCentreX() + db.getWidth() * 0.75f, db.getCentreY(), true));
             g.fillRect(db.expanded(90.0f));
         }
@@ -1753,7 +1753,7 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
         welcome::Card::Info wi;
         wi.plugin = "PROBLEM 12";
         wi.title = "PROBLEM 12";
-        wi.glow = p12ui::col::amberLed;
+        wi.glow = p12ui::col::glowLed;
         for (int i = 1; i < pt::NFACTORY && i <= 3; i++)
             { juce::String n(pt::FACTORY[i].name); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
         welcomeCard = std::make_unique<welcome::Card>(wi);

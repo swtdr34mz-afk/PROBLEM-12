@@ -746,7 +746,7 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         g.fillRect(left ? Rectangle<float>(x, 0.0f, 12.0f, (float)H) : Rectangle<float>(x - 12.0f, 0.0f, 12.0f, (float)H));
     }
 
-    /* the name over the display: engraved, cream and amber */
+    /* the name over the display: engraved, cream and cyan */
     {
         auto lf = font(Face::logo, 26.0f).withExtraKerningFactor(0.22f);
         auto nf = font(Face::logo, 26.0f).withExtraKerningFactor(0.06f);
@@ -762,10 +762,10 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         g.setFont(nf);
         g.setColour(Colours::black.withAlpha(0.6f));
         g.drawText("12", nr.translated(0.0f, -1.0f), Justification::centredLeft, false);
-        g.setColour(col::amber);
+        g.setColour(col::glow);
         g.drawText("12", nr, Justification::centredLeft, false);
-        /* a thin amber rule under the name, broken where the lamp does not reach */
-        g.setColour(col::amberPrint.withAlpha(0.5f));
+        /* a thin cyan rule under the name, broken where the lamp does not reach */
+        g.setColour(col::glowPrint.withAlpha(0.5f));
         g.fillRect(x0, 88.0f, wName + gap + wNum, 1.0f);
     }
     /* (the display and the program buttons: a section too, its name the logo) */
@@ -795,7 +795,7 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
                 break;
             }
         {
-            /* a section: its amber frame from its name's line down to the row's end */
+            /* a section: its name in a thin cyan outline */
             const float bottom = p.size > 100.0f ? p.size : p.r.getY() < 100.0f ? 330.0f : 748.0f;   /* (size: its own bottom) */
             auto fr = Rectangle<float>(p.r.getX() - 4.0f, p.r.getCentreY(), p.r.getWidth() + 8.0f, bottom - p.r.getCentreY());
             drawSectionFrame(g, fr, p.text);
