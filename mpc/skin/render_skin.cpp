@@ -337,8 +337,8 @@ void drawPage(Graphics &g, const Page &pg, int layer)
             }
     /* the bottom strip: the name, the page, the layer; the maker's tag */
     g.setColour(col::legend);
-    g.setFont(font(Face::logo, 21.0f));
-    g.drawText("PROBLEM 12", Rectangle<float>(18.0f, 586.0f, 160.0f, 30.0f), Justification::centredLeft, false);
+    drawName(g, {18.0f, 586.0f, 150.0f, 30.0f}, Justification::centredLeft);
+    g.setColour(col::legend);
     g.setFont(font(Face::title, 16.0f));
     if (layer >= 0)
         g.drawText(pg.name + "   LAYER " + (layer ? "B" : "A"), Rectangle<float>(180.0f, 586.0f, 380.0f, 30.0f), Justification::centredLeft, false);

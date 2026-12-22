@@ -29,6 +29,8 @@ juce_add_binary_data(P12SkinData SOURCES
     ${R}/fonts/FiraSans-Bold.ttf
     ${R}/fonts/FiraSans-ExtraBold.ttf
     ${R}/fonts/AnonymousPro-Bold.ttf
+    ${R}/fonts/UncialAntiqua-Regular.ttf
+    ${R}/fonts/ZenDots-Regular.ttf
     ${R}/res/swtdr34mz-tag.png)
 target_sources(p12_skin_render PRIVATE render_skin.cpp ${R}/src/ui/Look.cpp ${R}/src/ui/Render.cpp ${R}/dsp/Params.cpp)
 target_include_directories(p12_skin_render PRIVATE ${R}/dsp ${R}/src)

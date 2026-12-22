@@ -95,4 +95,4 @@ cmake --build build-tests && build-tests/engine_tests`. The MPC plugin: `python3
 
 ## Licence
 
-MPL-2.0. Fonts: Fira Sans and Anonymous Pro, SIL Open Font License.
+MPL-2.0. Fonts: Fira Sans, Anonymous Pro, Uncial Antiqua and Zen Dots, SIL Open Font License.

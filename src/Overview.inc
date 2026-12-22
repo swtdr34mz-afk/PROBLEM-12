@@ -13,11 +13,13 @@ public:
     using Target = std::function<juce::RangedAudioParameter *()>;
     Fader(Target t, int seed) : target(std::move(t)), seed(seed) {}
     std::function<void()> onTouch;
-    static constexpr float CAP_W = 26.0f, CAP_H = 17.0f, CAP_Z = 8.0f, MARGIN = 6.0f;
+    static constexpr float CAP_W = 26.0f, CAP_H = 17.0f, CAP_Z = 8.0f, MARGIN = 6.0f, ROOM = 16.0f;   /* (ROOM: round the fader's own field, for the cap's shadow) */
+    juce::Rectangle<float> field() const { return getLocalBounds().toFloat().reduced(ROOM); }
+    bool hitTest(int x, int y) override { return field().contains((float)x, (float)y); }
 
     juce::Rectangle<float> capAt(float pos) const
     {
-        auto r = getLocalBounds().toFloat();
+        auto r = field();
         float travel = r.getHeight() - CAP_H - 2.0f * MARGIN;
         float cy = r.getY() + MARGIN + CAP_H * 0.5f + (1.0f - pos) * travel;
         return juce::Rectangle<float>(CAP_W, CAP_H).withCentre({r.getCentreX(), cy});
@@ -27,14 +29,23 @@ public:
         /* the cap, rendered once (at this scale) and moved */
         float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
         const float padX = 10.0f, padTop = 8.0f, padBottom = 10.0f;
-        if (capImage.isNull() || sc != capScale) {
+        if (capImage.isNull() || sc != capScale || !rvart::sameLight(capLight, rvart::light())) {
             capScale = sc;
+            capLight = rvart::light();
+            const juce::Rectangle<float> sa(CAP_W + 2 * ROOM, CAP_H + 2 * ROOM);     /* (its shadow, as every part's) */
+            shadeImage = juce::Image(juce::Image::ARGB, (int)std::ceil(sa.getWidth() * sc), (int)std::ceil(sa.getHeight() * sc), true);
+            {
+                juce::Graphics sg(shadeImage);
+                sg.addTransform(juce::AffineTransform::scale(sc));
+                rvart::castShadows(sg, sa, {{sa.getCentre(), CAP_W * 0.5f, CAP_H * 0.5f, 3.0f, CAP_Z, false}}, juce::jmax(1.0f, sc));
+            }
             capImage = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil((CAP_W + 2 * padX) * sc)), juce::jmax(1, (int)std::ceil((CAP_H + padTop + padBottom) * sc)), true);
             juce::Graphics cg(capImage);
             cg.addTransform(juce::AffineTransform::scale(sc));
-            drawFaderCapRendered(cg, {padX, padTop, CAP_W, CAP_H}, seed, CAP_Z);
+            drawFaderCapRendered(cg, {padX, padTop, CAP_W, CAP_H}, seed, CAP_Z, false);
         }
         auto cap = capAt(juce::jmax(0.0f, shownPos)).translated(0.0f, dragging ? 0.4f : 0.0f);
+        g.drawImage(shadeImage, cap.expanded(ROOM), juce::RectanglePlacement::stretchToFit);
         g.drawImage(capImage, juce::Rectangle<float>(cap.getX() - padX, cap.getY() - padTop, CAP_W + 2 * padX, CAP_H + padTop + padBottom), juce::RectanglePlacement::stretchToFit);
     }
     void poll() override
@@ -126,8 +137,8 @@ public:
 private:
     float posAt(float y) const
     {
-        float travel = (float)getHeight() - CAP_H - 2.0f * MARGIN;
-        return juce::jlimit(0.0f, 1.0f, 1.0f - (y - MARGIN - CAP_H * 0.5f) / juce::jmax(10.0f, travel));
+        float travel = field().getHeight() - CAP_H - 2.0f * MARGIN;
+        return juce::jlimit(0.0f, 1.0f, 1.0f - (y - ROOM - MARGIN - CAP_H * 0.5f) / juce::jmax(10.0f, travel));
     }
     void set(juce::RangedAudioParameter *p, float pos)
     {
@@ -144,11 +155,12 @@ private:
     int seed;
     bool menuClick = false, dragging = false;
     float shownPos = -1.0f, startPos = 0.0f, startY = 0.0f, capScale = 0.0f;
-    juce::Image capImage;
+    juce::Image capImage, shadeImage;
+    rvart::Light capLight;
 };
 
-const juce::Rectangle<float> OV_BEZEL{748.0f, 96.0f, 326.0f, 130.0f};
-const juce::Rectangle<float> OV_GLASS{762.0f, 107.0f, 298.0f, 108.0f};
+const juce::Rectangle<float> OV_BEZEL{984.0f, 96.0f, 326.0f, 130.0f};
+const juce::Rectangle<float> OV_GLASS{998.0f, 107.0f, 298.0f, 108.0f};
 } // namespace
 
 /* --------------------------------------------------------------------------------- its display --- */
@@ -373,7 +385,7 @@ void Panel::buildOverview()
     /* a fader on a layer's parameter: its slot printed, the cap a part */
     auto fader = [&](float cx, float top, float len, std::function<int()> pf, const String &label) {
         auto *f = add<Fader>([this, pf] { return proc.lp(layer(), pf()); }, seed++ * 5 + 1);
-        f->setBounds(Rectangle<float>(Fader::CAP_W + 22.0f, len).withCentre({cx, top + len * 0.5f}).toNearestInt());
+        f->setBounds(Rectangle<float>(Fader::CAP_W + 14.0f, len).withCentre({cx, top + len * 0.5f}).expanded(Fader::ROOM).toNearestInt());
         f->onTouch = [touchLayer, pf] { touchLayer(pf()); };
         print(Print::SLOT, {cx - 2.5f, top + Fader::MARGIN + Fader::CAP_H * 0.5f, 5.0f, len - Fader::CAP_H - 2.0f * Fader::MARGIN});
         legend(cx, top + len + 4.0f, label);
@@ -504,20 +516,20 @@ void Panel::buildOverview()
         [] { return false; }, "Copy A > B");
 
     /* MODULATION: sixteen slots, one shown (its LED lit; the others glow when they do something) */
-    bar(1092, 1318, TOPBAR, "MODULATION");
+    bar(740, 966, TOPBAR, "MODULATION");
     {
         std::vector<juce::Point<float>> at;
         for (int i = 0; i < 16; i++)
-            at.push_back({1122.0f + 24.0f * (float)(i % 8), i < 8 ? 82.0f : 102.0f});
+            at.push_back({770.0f + 24.0f * (float)(i % 8), i < 8 ? 82.0f : 102.0f});
         auto *l = add<Leds>(at, [this](int i) {
             if (i == modSlot)
                 return 1.0f;
             bool used = proc.value(layer(), modP(i, M_SRC)) != 0 && proc.value(layer(), modP(i, M_DST)) != 0 && proc.value(layer(), modP(i, M_AMT)) != 0;
             return used ? 0.3f : 0.0f;
         });
-        l->setBounds(1110, 72, 196, 42);
-        print(Print::LEGEND, {1096.0f, 75.0f, 14.0f, 14.0f}, "1", 10.0f);
-        print(Print::LEGEND, {1096.0f, 95.0f, 14.0f, 14.0f}, "9", 10.0f);
+        l->setBounds(758, 72, 196, 42);
+        print(Print::LEGEND, {744.0f, 75.0f, 14.0f, 14.0f}, "1", 10.0f);
+        print(Print::LEGEND, {744.0f, 95.0f, 14.0f, 14.0f}, "9", 10.0f);
     }
     {
         auto *k = add<Knob>([this](int d) {
@@ -528,13 +540,13 @@ void Panel::buildOverview()
                        + layerText(modP(s, M_DST), proc.value(layer(), modP(s, M_DST)));
             });
         }, [] { return (juce::RangedAudioParameter *)nullptr; }, seed++ * 7 + 3);
-        k->setBounds(Rectangle<float>(42.0f, 42.0f).withCentre({1132.0f, 150.0f}).toNearestInt());
-        legend(1132, 178, "Slot");
+        k->setBounds(Rectangle<float>(42.0f, 42.0f).withCentre({780.0f, 150.0f}).toNearestInt());
+        legend(780, 178, "Slot");
     }
     auto mod = [this](int which) { return std::function<int()>([this, which] { return modP(modSlot, which); }); };
-    lknob(1204, 150, 42, mod(M_SRC), "Source");
-    lknob(1276, 150, 42, mod(M_DST), "Destination");
-    lknob(1204, 244, 50, mod(M_AMT), "Amount");
+    lknob(852, 150, 42, mod(M_SRC), "Source");
+    lknob(924, 150, 42, mod(M_DST), "Destination");
+    lknob(852, 244, 50, mod(M_AMT), "Amount");
 
     /* AUXILIARY ENVELOPES: 3 and 4 */
     bar(1328, 1664, TOPBAR, "ENVELOPES 3 + 4");
@@ -569,7 +581,7 @@ void Panel::buildOverview()
             print(Print::LEGEND, {x0 + 6.0f, y - 7.0f, 12.0f, 14.0f}, String(k + 1), 12.0f);
         }
         auto *gl = add<Glance>(*this, sel, delays);
-        gl->setBounds(Rectangle<float>(x0 + 90.0f, 386.0f, delays ? 112.0f : 128.0f, 204.0f).toNearestInt());
+        gl->setBounds(Rectangle<float>(x0 + 90.0f, 386.0f, delays ? 84.0f : 128.0f, 204.0f).toNearestInt());
     };
 
     /* OSCILLATORS: one of four shown */
@@ -596,15 +608,12 @@ void Panel::buildOverview()
     }
 
     /* CHARACTER over FEEDBACK: one column */
-    bar(582, 702, LOWBAR, "CHARACTER", 600.0f);
-    lknob(615, 408, 40, pk(L_GIRTH), "Girth");
-    lknob(669, 408, 40, pk(L_AIR), "Air");
-    lknob(615, 480, 40, pk(L_HACK), "Hack");
-    lknob(669, 480, 40, pk(L_DECIMATE), "Decimation");
-    lknob(642, 552, 40, pk(L_DRIVE), "Drive");
-    bar(582, 702, 604.0f, "FEEDBACK");
-    lknob(615, 668, 40, pk(L_FB_AMT), "Amount");
-    lknob(669, 668, 40, pk(L_FB_TUNE), "Tuning");
+    bar(582, 702, LOWBAR, "CHARACTER");
+    lknob(615, 412, 40, pk(L_GIRTH), "Girth");
+    lknob(669, 412, 40, pk(L_AIR), "Air");
+    lknob(615, 512, 40, pk(L_HACK), "Hack");
+    lknob(669, 512, 40, pk(L_DECIMATE), "Decimation");
+    lknob(642, 612, 44, pk(L_DRIVE), "Drive");
 
     /* LOW-PASS FILTER */
     bar(712, 934, LOWBAR, "LOW-PASS FILTER");
@@ -643,18 +652,22 @@ void Panel::buildOverview()
     }
 
     /* DELAY: one of four shown (HP: its filter a high-pass, else a low-pass) */
-    bar(1274, 1664, LOWBAR, "DELAY");
-    chooser(1274, ovDly, true);
+    /* FEEDBACK: its own narrow section, as on the classic layout */
+    bar(1274, 1356, LOWBAR, "FEEDBACK");
+    lknob(1315, 412, 42, pk(L_FB_AMT), "Amount");
+    lknob(1315, 512, 42, pk(L_FB_TUNE), "Tuning");
+
+    bar(1366, 1664, LOWBAR, "DELAY");
+    chooser(1366, ovDly, true);
     {
         auto dly = [this](int which) { return std::function<int()>([this, which] { return dlyP(ovDly, which); }); };
-        lknob(1520, R1, 40, dly(D_TIME), "Time");
-        lknob(1576, R1, 40, dly(D_AMT), "Amount");
-        lknob(1632, R1, 40, dly(D_FB), "Feedback");
-        lknob(1548, R2, 40, dly(D_FILT), "Filter");
-        lknob(1604, R2, 40, dly(D_PAN), "Pan");
-        ltoggle(1548, R3, dly(D_SYNC), "Sync");
-        ltoggle(1604, R3, dly(D_MODE), "HP");
-        print(Print::BAR, {1292.0f, HAIR, 354.0f, 1.0f}, {}, 0.0f);   /* (the same hairline; the tag under it) */
+        lknob(1584, R1, 40, dly(D_TIME), "Time");
+        lknob(1636, R1, 40, dly(D_AMT), "Amount");
+        lknob(1584, R2, 40, dly(D_FB), "Feedback");
+        lknob(1636, R2, 40, dly(D_FILT), "Filter");
+        lknob(1610, R3 + 8.0f, 40, dly(D_PAN), "Pan");
+        ltoggle(1584, 690, dly(D_SYNC), "Sync");
+        ltoggle(1636, 690, dly(D_MODE), "HP");
     }
 }
 
@@ -669,7 +682,7 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
     auto metal = all.withTrimmedLeft(CAP).withTrimmedRight(CAP);
     if (collecting) {                             /* (the sections' names only) */
         szoom::record({OV_BEZEL.getX() - 14.0f, 44.0f, OV_BEZEL.getWidth() + 28.0f, 300.0f},
-                      {OV_BEZEL.getCentreX() - 110.0f, 52.0f, 220.0f, 36.0f});
+                      {OV_BEZEL.getCentreX() - 140.0f, 42.0f, 280.0f, 48.0f});
         for (auto &p : ovPrint)
             if (p.kind == Print::BAR && p.r.getHeight() >= 2.0f) {
                 const float bottom = p.size > 100.0f ? p.size : p.r.getY() < 100.0f ? 330.0f : 748.0f;
@@ -679,8 +692,9 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
             }
         return;
     }
-    /* the desktop look (as REEVES and TREEGONE): a deep black powder-coated sheet, the lamp's pool on it */
-    g.setGradientFill(ColourGradient(Colour(0xff111113), 0.0f, metal.getY(), Colour(0xff0a0a0b), 0.0f, metal.getBottom(), false));
+    /* the desktop look (as REEVES and TREEGONE): a black powder-coated sheet as a camera sees it: charcoal in the light, so the
+     * parts' shadows can be darker than it */
+    g.setGradientFill(ColourGradient(Colour(0xff232427), 0.0f, metal.getY(), Colour(0xff1d1e20), 0.0f, metal.getBottom(), false));
     g.fillRect(metal);
     {
         /* its fine texture: a powder-coated, finely grained steel (the sheet of a classic poly). A tile of tiny grains
@@ -719,61 +733,14 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         g.fillRect(metal);
         g.setOpacity(1.0f);
     }
-    rvart::lampFalloff(g, metal);
-    {
-        /* the studio's light falling on the sheet, as a product shot would light it: one large soft key from above on
-         * the lamp's side, a broad, even lift that fades over the whole width (no streak, no glitter), and the room's
-         * fill a touch cooler from the other side */
-        const auto &L = rvart::light();
-        const Point<float> key(metal.getCentreX() + L.u * metal.getWidth() * 0.35f, metal.getY() - metal.getHeight() * 0.55f);
-        ColourGradient k(Colour(0xfffff4e6).withAlpha(0.065f), key.x, key.y, Colour(0xfffff4e6).withAlpha(0.0f), key.x + metal.getWidth() * 0.85f, key.y, true);
-        k.addColour(0.45, Colour(0xfffff4e6).withAlpha(0.035f));
-        k.addColour(0.75, Colour(0xfffff4e6).withAlpha(0.012f));
-        g.setGradientFill(k);
-        g.fillRect(metal);
-        const Point<float> fill(metal.getCentreX() - L.u * metal.getWidth() * 0.45f, metal.getBottom() + metal.getHeight() * 0.3f);
-        ColourGradient f(Colour(0xffdfe8ff).withAlpha(0.018f), fill.x, fill.y, Colour(0xffdfe8ff).withAlpha(0.0f), fill.x + metal.getWidth() * 0.6f, fill.y, true);
-        g.setGradientFill(f);
-        g.fillRect(metal);
-    }
-    /* the end cheeks: dark anodised aluminium */
-    drawMetalCheek(g, {0.0f, 0.0f, CAP, (float)H}, false, 11);
-    drawMetalCheek(g, {(float)W - CAP, 0.0f, CAP, (float)H}, true, 23);
-    for (float x : {CAP, (float)W - CAP}) {
-        bool left = x < 100.0f;
-        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), x, 0.0f, Colours::transparentBlack, x + (left ? 12.0f : -12.0f), 0.0f, false));
-        g.fillRect(left ? Rectangle<float>(x, 0.0f, 12.0f, (float)H) : Rectangle<float>(x - 12.0f, 0.0f, 12.0f, (float)H));
-    }
-
-    /* the name over the display: engraved, cream and amber */
-    {
-        auto lf = font(Face::logo, 26.0f).withExtraKerningFactor(0.22f);
-        auto nf = font(Face::logo, 26.0f).withExtraKerningFactor(0.06f);
-        const float wName = textWidth(lf, "PROBLEM"), wNum = textWidth(nf, "12"), gap = 14.0f;
-        const float x0 = OV_BEZEL.getCentreX() - (wName + gap + wNum) * 0.5f;
-        auto pr = Rectangle<float>(x0, 54.0f, wName + 8.0f, 32.0f);
-        auto nr = Rectangle<float>(x0 + wName + gap, 54.0f, wNum + 8.0f, 32.0f);
-        g.setFont(lf);
-        g.setColour(Colours::black.withAlpha(0.6f));
-        g.drawText("PROBLEM", pr.translated(0.0f, -1.0f), Justification::centredLeft, false);
-        g.setColour(col::legend);
-        g.drawText("PROBLEM", pr, Justification::centredLeft, false);
-        g.setFont(nf);
-        g.setColour(Colours::black.withAlpha(0.6f));
-        g.drawText("12", nr.translated(0.0f, -1.0f), Justification::centredLeft, false);
-        g.setColour(col::amber);
-        g.drawText("12", nr, Justification::centredLeft, false);
-        /* a thin amber rule under the name, broken where the lamp does not reach */
-        g.setColour(col::amberPrint.withAlpha(0.5f));
-        g.fillRect(x0, 88.0f, wName + gap + wNum, 1.0f);
-    }
+    /* the end cheeks: oiled wood */
+    drawWood(g, {0.0f, 0.0f, CAP, (float)H}, 11, true);          /* (wooden end cheeks, as a classic poly's) */
+    drawWood(g, {(float)W - CAP, 0.0f, CAP, (float)H}, 23, false);
+    /* the name over the display */
+    drawName(g, {OV_BEZEL.getX(), 46.0f, OV_BEZEL.getWidth(), 38.0f});
     /* (the display and the program buttons: a section too, its name the logo) */
     szoom::record({OV_BEZEL.getX() - 14.0f, 44.0f, OV_BEZEL.getWidth() + 28.0f, 300.0f},
-                  {OV_BEZEL.getCentreX() - 110.0f, 52.0f, 220.0f, 36.0f});
-    drawDisplayBezel(g, OV_BEZEL, OV_GLASS);
-    for (auto *c : overPage.getChildren())       /* (the small displays beside the oscillators' and delays' buttons) */
-        if (dynamic_cast<Glance *>(c) != nullptr)
-            drawDisplayBezel(g, c->getBounds().toFloat().expanded(7.0f, 6.0f), c->getBounds().toFloat());
+                  {OV_BEZEL.getCentreX() - 140.0f, 42.0f, 280.0f, 48.0f});
 
     for (auto &p : ovPrint) {
         switch (p.kind) {
@@ -794,7 +761,7 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
                 break;
             }
         {
-            /* a section: its amber frame from its name's line down to the row's end */
+            /* a section: its name in a thin cyan outline */
             const float bottom = p.size > 100.0f ? p.size : p.r.getY() < 100.0f ? 330.0f : 748.0f;   /* (size: its own bottom) */
             auto fr = Rectangle<float>(p.r.getX() - 4.0f, p.r.getCentreY(), p.r.getWidth() + 8.0f, bottom - p.r.getCentreY());
             drawSectionFrame(g, fr, p.text);
@@ -822,30 +789,72 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         }
         }
     }
-    drawTag(g, Rectangle<float>(160.0f, 46.0f).withCentre({1469.0f, 694.0f}));   /* (centred under the delays' hairline) */
+    drawTag(g, Rectangle<float>(140.0f, 40.0f).withCentre({1466.0f, 698.0f}));   /* (under the delays' display) */
     g.setColour(col::legend);                    /* LIGHT and GRAPHICS HQ (their buttons in the top strip) */
     g.setFont(font(Face::title, 10.5f));
     g.drawText("LIGHT", Rectangle<float>(1362.0f - 40.0f, 25.0f, 80.0f, 14.0f), Justification::centred, false);
     g.drawText("GRAPHICS HQ", Rectangle<float>(1442.0f - 45.0f, 25.0f, 90.0f, 14.0f), Justification::centred, false);
 
     /* a few years of use (worn round the knobs played most), and the lamp's reflection here and there */
-    std::vector<Point<float>> played{{754, 402}, {88, 110}, {1204, 244}, {588, 110}, {316, 412}, {1520, 412}, {320, 110}};
+    std::vector<Point<float>> played{{754, 402}, {88, 110}, {1204, 244}, {588, 110}, {316, 412}, {1584, 412}, {320, 110}};
     std::vector<Rectangle<float>> keep{OV_BEZEL, OV_BEZEL.withY(44.0f).withHeight(50.0f)};
     for (auto *c : overPage.getChildren())
         if (c->isVisible())
             keep.push_back(c->getBounds().toFloat());
     rvart::wear(g, metal, px, played, keep);
-    /* the knobs and the buttons, rendered with their shadows on the sheet (each a little different); their lines,
-     * lights and presses drawn by themselves on top */
+    /* every part's shadow, in one pass over the sheet and its print: one lamp, up on the left. The wooden cheeks and
+     * the displays' frames stand out of the panel too */
+    std::vector<Rectangle<float>> glasses{OV_GLASS};       /* (the display, and the small ones beside the buttons) */
+    for (auto *c : overPage.getChildren())
+        if (dynamic_cast<Glance *>(c) != nullptr)
+            glasses.push_back(c->getBounds().toFloat());
+    auto bezelOf = [](Rectangle<float> glass) { return glass == OV_GLASS ? OV_BEZEL : glass.expanded(7.0f, 6.0f); };
+    std::vector<rvart::Caster> parts{{{CAP * 0.5f - 20.0f, (float)H * 0.5f}, CAP * 0.5f + 20.0f, (float)H, 1.0f, 13.0f, false},
+                                     {{(float)W - CAP * 0.5f + 20.0f, (float)H * 0.5f}, CAP * 0.5f + 20.0f, (float)H, 1.0f, 13.0f, false}};
+    for (auto &gl : glasses) {
+        auto bz = bezelOf(gl);
+        parts.push_back({bz.getCentre(), bz.getWidth() * 0.5f, bz.getHeight() * 0.5f, 9.0f, 6.0f, false});
+    }
     for (auto *c : overPage.getChildren()) {
         if (!c->isVisible())
             continue;
         auto b = c->getBounds().toFloat();
         if (auto *kn = dynamic_cast<Knob *>(c))
-            rvart::knobBody(g, Knob::capOf(b), kn->bodySeed(), rvart::BLACK);
-        else if (auto *bt = dynamic_cast<Btn *>(c))
-            rvart::buttonBody(g, bt->cap() + b.getPosition(), 1, false, bt->bodySeed());
+            parts.push_back(rvart::knobCaster(Knob::capOf(b), kn->bodySeed(), rvart::BLACK));
+        else if (auto *bt = dynamic_cast<Btn *>(c)) {
+            auto cap = bt->cap() + b.getPosition();
+            parts.push_back({cap.getCentre(), cap.getWidth() * 0.5f, cap.getHeight() * 0.5f, 2.4f, 4.5f, false});
+        }
     }
+    {
+        Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(metal.toNearestInt());
+        rvart::castShadows(g, metal, parts);
+    }
+    for (auto &gl : glasses) {
+        drawDisplayBezel(g, bezelOf(gl), gl);
+        /* the picture's own light, spilling onto its frame and a little of the sheet round it */
+        auto r = bezelOf(gl).expanded(26.0f);
+        Graphics::ScopedSaveState ss(g);
+        g.excludeClipRegion(gl.toNearestInt());
+        g.addTransform(AffineTransform::scale(1.0f, r.getHeight() / r.getWidth(), r.getCentreX(), r.getCentreY()));
+        auto q = Rectangle<float>(r.getWidth(), r.getWidth()).withCentre(r.getCentre()).expanded(r.getWidth() * 0.2f);
+        ColourGradient spill(col::glow.withAlpha(0.075f), q.getCentreX(), q.getCentreY(), col::glow.withAlpha(0.0f), q.getRight(), q.getCentreY(), true);
+        spill.addColour(0.55, col::glow.withAlpha(0.045f));
+        g.setGradientFill(spill);
+        g.fillEllipse(q);
+    }
+    /* the knobs and the buttons themselves (each a little different); their lines, lights and presses drawn on top */
+    for (auto *c : overPage.getChildren()) {
+        if (!c->isVisible())
+            continue;
+        auto b = c->getBounds().toFloat();
+        if (auto *kn = dynamic_cast<Knob *>(c))
+            rvart::knobBody(g, Knob::capOf(b), kn->bodySeed(), rvart::BLACK, false);
+        else if (auto *bt = dynamic_cast<Btn *>(c))
+            rvart::buttonBody(g, bt->cap() + b.getPosition(), 1, false, bt->bodySeed(), false);
+    }
+    rvart::lampOverAll(g, all);                  /* (sheet, wood and parts in the same light) */
 }
 
 std::vector<szoom::Section> Panel::zoomSections()
