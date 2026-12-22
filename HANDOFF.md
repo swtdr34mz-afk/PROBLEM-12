@@ -8,9 +8,11 @@
   `Caster`, never a hand-drawn shadow with its own direction.
 - The snapshot tool: `Problem12Shot out.png 2` (needs `git submodule update --init` for common/).
 
+- The MPC pages share the look (22 Dec 2026). After a change to them or to src/ui: build mpc/skin (its CMakeLists says how), run
+  p12_skin_render and make_skin.py, commit mpc/plugin/skins; `preview_*.png` of the render folder shows each page.
+
 ## Open
-- The MPC version still has the old look (grey, amber, old name): its pictures are made by hand with
-  `mpc/skin/make_skin.py` (render_skin.cpp shares src/ui/Look.cpp) and committed; the build does not make them.
+- Nothing known. The MPC pages have not been seen on a real MPC yet.
 
 ## Next step
-- Bring the MPC pages to the new look and release them.
+- Listen for feedback on the new look.

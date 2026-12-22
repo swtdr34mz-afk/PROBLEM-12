@@ -37,6 +37,8 @@ struct UiResources
 };
 juce::Font font(Face f, float height);
 float textWidth(const juce::Font &, const juce::String &);
+/* the panel's black powder-coated sheet, finely grained */
+void drawSheet(juce::Graphics &, juce::Rectangle<float> r);
 /* the instrument's name: round pen-drawn small letters and a broad technical 12, centred in r as large as it holds */
 void drawName(juce::Graphics &, juce::Rectangle<float> r, juce::Justification = juce::Justification::centred);
 
