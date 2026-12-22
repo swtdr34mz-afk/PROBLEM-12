@@ -7,7 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- [minor] A new look closer to the classic layout: section names in thin cyan outlines, wooden end cheeks, the modulation section beside the LFOs and the display in the middle, feedback in its own section before the delay
+
+## 2.2
+- A new look closer to the classic layout: section names in thin cyan outlines, wooden end cheeks, the modulation section beside the LFOs and the display in the middle, feedback in its own section before the delay
 - One colour for everything that glows: buttons, LEDs and displays in cyan, with a new, softer reflection in the displays' glass
 - One lamp up on the left for the whole panel: knobs, buttons, faders and displays all throw their shadows the same way, soft and no longer cut off, on a panel that takes the light with them
 - A new name plate over the display: round pen-drawn letters and a broad 12
