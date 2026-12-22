@@ -147,8 +147,8 @@ private:
     juce::Image capImage;
 };
 
-const juce::Rectangle<float> OV_BEZEL{748.0f, 96.0f, 326.0f, 130.0f};
-const juce::Rectangle<float> OV_GLASS{762.0f, 107.0f, 298.0f, 108.0f};
+const juce::Rectangle<float> OV_BEZEL{984.0f, 96.0f, 326.0f, 130.0f};
+const juce::Rectangle<float> OV_GLASS{998.0f, 107.0f, 298.0f, 108.0f};
 } // namespace
 
 /* --------------------------------------------------------------------------------- its display --- */
@@ -504,20 +504,20 @@ void Panel::buildOverview()
         [] { return false; }, "Copy A > B");
 
     /* MODULATION: sixteen slots, one shown (its LED lit; the others glow when they do something) */
-    bar(1092, 1318, TOPBAR, "MODULATION");
+    bar(740, 966, TOPBAR, "MODULATION");
     {
         std::vector<juce::Point<float>> at;
         for (int i = 0; i < 16; i++)
-            at.push_back({1122.0f + 24.0f * (float)(i % 8), i < 8 ? 82.0f : 102.0f});
+            at.push_back({770.0f + 24.0f * (float)(i % 8), i < 8 ? 82.0f : 102.0f});
         auto *l = add<Leds>(at, [this](int i) {
             if (i == modSlot)
                 return 1.0f;
             bool used = proc.value(layer(), modP(i, M_SRC)) != 0 && proc.value(layer(), modP(i, M_DST)) != 0 && proc.value(layer(), modP(i, M_AMT)) != 0;
             return used ? 0.3f : 0.0f;
         });
-        l->setBounds(1110, 72, 196, 42);
-        print(Print::LEGEND, {1096.0f, 75.0f, 14.0f, 14.0f}, "1", 10.0f);
-        print(Print::LEGEND, {1096.0f, 95.0f, 14.0f, 14.0f}, "9", 10.0f);
+        l->setBounds(758, 72, 196, 42);
+        print(Print::LEGEND, {744.0f, 75.0f, 14.0f, 14.0f}, "1", 10.0f);
+        print(Print::LEGEND, {744.0f, 95.0f, 14.0f, 14.0f}, "9", 10.0f);
     }
     {
         auto *k = add<Knob>([this](int d) {
@@ -528,13 +528,13 @@ void Panel::buildOverview()
                        + layerText(modP(s, M_DST), proc.value(layer(), modP(s, M_DST)));
             });
         }, [] { return (juce::RangedAudioParameter *)nullptr; }, seed++ * 7 + 3);
-        k->setBounds(Rectangle<float>(42.0f, 42.0f).withCentre({1132.0f, 150.0f}).toNearestInt());
-        legend(1132, 178, "Slot");
+        k->setBounds(Rectangle<float>(42.0f, 42.0f).withCentre({780.0f, 150.0f}).toNearestInt());
+        legend(780, 178, "Slot");
     }
     auto mod = [this](int which) { return std::function<int()>([this, which] { return modP(modSlot, which); }); };
-    lknob(1204, 150, 42, mod(M_SRC), "Source");
-    lknob(1276, 150, 42, mod(M_DST), "Destination");
-    lknob(1204, 244, 50, mod(M_AMT), "Amount");
+    lknob(852, 150, 42, mod(M_SRC), "Source");
+    lknob(924, 150, 42, mod(M_DST), "Destination");
+    lknob(852, 244, 50, mod(M_AMT), "Amount");
 
     /* AUXILIARY ENVELOPES: 3 and 4 */
     bar(1328, 1664, TOPBAR, "ENVELOPES 3 + 4");
@@ -569,7 +569,7 @@ void Panel::buildOverview()
             print(Print::LEGEND, {x0 + 6.0f, y - 7.0f, 12.0f, 14.0f}, String(k + 1), 12.0f);
         }
         auto *gl = add<Glance>(*this, sel, delays);
-        gl->setBounds(Rectangle<float>(x0 + 90.0f, 386.0f, delays ? 112.0f : 128.0f, 204.0f).toNearestInt());
+        gl->setBounds(Rectangle<float>(x0 + 90.0f, 386.0f, delays ? 84.0f : 128.0f, 204.0f).toNearestInt());
     };
 
     /* OSCILLATORS: one of four shown */
@@ -596,15 +596,12 @@ void Panel::buildOverview()
     }
 
     /* CHARACTER over FEEDBACK: one column */
-    bar(582, 702, LOWBAR, "CHARACTER", 600.0f);
-    lknob(615, 408, 40, pk(L_GIRTH), "Girth");
-    lknob(669, 408, 40, pk(L_AIR), "Air");
-    lknob(615, 480, 40, pk(L_HACK), "Hack");
-    lknob(669, 480, 40, pk(L_DECIMATE), "Decimation");
-    lknob(642, 552, 40, pk(L_DRIVE), "Drive");
-    bar(582, 702, 604.0f, "FEEDBACK");
-    lknob(615, 668, 40, pk(L_FB_AMT), "Amount");
-    lknob(669, 668, 40, pk(L_FB_TUNE), "Tuning");
+    bar(582, 702, LOWBAR, "CHARACTER");
+    lknob(615, 412, 40, pk(L_GIRTH), "Girth");
+    lknob(669, 412, 40, pk(L_AIR), "Air");
+    lknob(615, 512, 40, pk(L_HACK), "Hack");
+    lknob(669, 512, 40, pk(L_DECIMATE), "Decimation");
+    lknob(642, 612, 44, pk(L_DRIVE), "Drive");
 
     /* LOW-PASS FILTER */
     bar(712, 934, LOWBAR, "LOW-PASS FILTER");
@@ -643,18 +640,22 @@ void Panel::buildOverview()
     }
 
     /* DELAY: one of four shown (HP: its filter a high-pass, else a low-pass) */
-    bar(1274, 1664, LOWBAR, "DELAY");
-    chooser(1274, ovDly, true);
+    /* FEEDBACK: its own narrow section, as on the classic layout */
+    bar(1274, 1356, LOWBAR, "FEEDBACK");
+    lknob(1315, 412, 42, pk(L_FB_AMT), "Amount");
+    lknob(1315, 512, 42, pk(L_FB_TUNE), "Tuning");
+
+    bar(1366, 1664, LOWBAR, "DELAY");
+    chooser(1366, ovDly, true);
     {
         auto dly = [this](int which) { return std::function<int()>([this, which] { return dlyP(ovDly, which); }); };
-        lknob(1520, R1, 40, dly(D_TIME), "Time");
-        lknob(1576, R1, 40, dly(D_AMT), "Amount");
-        lknob(1632, R1, 40, dly(D_FB), "Feedback");
-        lknob(1548, R2, 40, dly(D_FILT), "Filter");
-        lknob(1604, R2, 40, dly(D_PAN), "Pan");
-        ltoggle(1548, R3, dly(D_SYNC), "Sync");
-        ltoggle(1604, R3, dly(D_MODE), "HP");
-        print(Print::BAR, {1292.0f, HAIR, 354.0f, 1.0f}, {}, 0.0f);   /* (the same hairline; the tag under it) */
+        lknob(1584, R1, 40, dly(D_TIME), "Time");
+        lknob(1636, R1, 40, dly(D_AMT), "Amount");
+        lknob(1584, R2, 40, dly(D_FB), "Feedback");
+        lknob(1636, R2, 40, dly(D_FILT), "Filter");
+        lknob(1610, R3 + 8.0f, 40, dly(D_PAN), "Pan");
+        ltoggle(1584, 690, dly(D_SYNC), "Sync");
+        ltoggle(1636, 690, dly(D_MODE), "HP");
     }
 }
 
@@ -736,9 +737,9 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         g.setGradientFill(f);
         g.fillRect(metal);
     }
-    /* the end cheeks: dark anodised aluminium */
-    drawMetalCheek(g, {0.0f, 0.0f, CAP, (float)H}, false, 11);
-    drawMetalCheek(g, {(float)W - CAP, 0.0f, CAP, (float)H}, true, 23);
+    /* the end cheeks: oiled wood */
+    drawWood(g, {0.0f, 0.0f, CAP, (float)H}, 11, true);          /* (wooden end cheeks, as a classic poly's) */
+    drawWood(g, {(float)W - CAP, 0.0f, CAP, (float)H}, 23, false);
     for (float x : {CAP, (float)W - CAP}) {
         bool left = x < 100.0f;
         g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.55f), x, 0.0f, Colours::transparentBlack, x + (left ? 12.0f : -12.0f), 0.0f, false));
@@ -822,14 +823,14 @@ void Panel::paintOverview(juce::Graphics &g, float sc)
         }
         }
     }
-    drawTag(g, Rectangle<float>(160.0f, 46.0f).withCentre({1469.0f, 694.0f}));   /* (centred under the delays' hairline) */
+    drawTag(g, Rectangle<float>(140.0f, 40.0f).withCentre({1466.0f, 698.0f}));   /* (under the delays' display) */
     g.setColour(col::legend);                    /* LIGHT and GRAPHICS HQ (their buttons in the top strip) */
     g.setFont(font(Face::title, 10.5f));
     g.drawText("LIGHT", Rectangle<float>(1362.0f - 40.0f, 25.0f, 80.0f, 14.0f), Justification::centred, false);
     g.drawText("GRAPHICS HQ", Rectangle<float>(1442.0f - 45.0f, 25.0f, 90.0f, 14.0f), Justification::centred, false);
 
     /* a few years of use (worn round the knobs played most), and the lamp's reflection here and there */
-    std::vector<Point<float>> played{{754, 402}, {88, 110}, {1204, 244}, {588, 110}, {316, 412}, {1520, 412}, {320, 110}};
+    std::vector<Point<float>> played{{754, 402}, {88, 110}, {1204, 244}, {588, 110}, {316, 412}, {1584, 412}, {320, 110}};
     std::vector<Rectangle<float>> keep{OV_BEZEL, OV_BEZEL.withY(44.0f).withHeight(50.0f)};
     for (auto *c : overPage.getChildren())
         if (c->isVisible())

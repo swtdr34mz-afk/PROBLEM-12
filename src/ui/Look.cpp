@@ -682,26 +682,30 @@ void drawMetalCheek(juce::Graphics &g, juce::Rectangle<float> r, bool right, int
  * the legends' cream */
 void drawSectionFrame(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &title)
 {
+    /* a section's name on a printed cyan bar across its width (no frame round it): silk-screened ink on the powder
+     * coat, its edges a hair soft, the name knocked out in the panel's black, the grain of the coat showing through
+     * a little; worn a touch where hands rest on the panel's lower bars */
     using namespace juce;
-    r = r.reduced(0.5f);
-    auto f = font(Face::title, 12.5f).withExtraKerningFactor(0.14f);
-    float tw = textWidth(f, title), cx = r.getCentreX(), gl = cx - tw * 0.5f - 8.0f, gr = cx + tw * 0.5f + 8.0f, rad = 6.0f;
-    Path p;
-    p.startNewSubPath(gr, r.getY());
-    p.lineTo(r.getRight() - rad, r.getY());
-    p.quadraticTo(r.getRight(), r.getY(), r.getRight(), r.getY() + rad);
-    p.lineTo(r.getRight(), r.getBottom() - rad);
-    p.quadraticTo(r.getRight(), r.getBottom(), r.getRight() - rad, r.getBottom());
-    p.lineTo(r.getX() + rad, r.getBottom());
-    p.quadraticTo(r.getX(), r.getBottom(), r.getX(), r.getBottom() - rad);
-    p.lineTo(r.getX(), r.getY() + rad);
-    p.quadraticTo(r.getX(), r.getY(), r.getX() + rad, r.getY());
-    p.lineTo(gl, r.getY());
-    g.setColour(col::accent);
-    g.strokePath(p, PathStrokeType(1.5f));
-    g.setColour(col::legend);
-    g.setFont(f);
-    g.drawText(title, Rectangle<float>(gl, r.getY() - 10.0f, gr - gl, 20.0f), Justification::centred, false);
+    auto bar = Rectangle<float>(r.getX() + 2.0f, r.getY() - 8.0f, r.getWidth() - 4.0f, 16.0f);
+    const Colour ink(0xff38bccb);
+    g.setColour(ink.withAlpha(0.22f));
+    g.fillRoundedRectangle(bar.expanded(0.6f), 1.6f);                 /* (the soft edge of the print) */
+    g.setGradientFill(ColourGradient(ink.brighter(0.08f), bar.getX(), bar.getY(), ink.darker(0.18f), bar.getX(), bar.getBottom(), false));
+    g.fillRoundedRectangle(bar, 1.2f);
+    Random rnd((int)(r.getX() * 3.0f + r.getY()));
+    for (int i = 0; i < (int)(bar.getWidth() * 0.9f); i++) {          /* (the coat's grain through the ink) */
+        float x = bar.getX() + rnd.nextFloat() * bar.getWidth(), y = bar.getY() + rnd.nextFloat() * bar.getHeight();
+        g.setColour((rnd.nextBool() ? Colours::black : Colours::white).withAlpha(0.06f + 0.06f * rnd.nextFloat()));
+        g.fillRect(x, y, 1.0f, 1.0f);
+    }
+    for (int i = 0; i < 3; i++) {                                     /* (a few worn specks) */
+        float x = bar.getX() + rnd.nextFloat() * bar.getWidth(), y = bar.getY() + rnd.nextFloat() * bar.getHeight();
+        g.setColour(Colour(0xff141416).withAlpha(0.5f));
+        g.fillEllipse(x, y, 1.2f + rnd.nextFloat(), 1.0f);
+    }
+    g.setColour(Colour(0xff0d0e10));
+    g.setFont(font(Face::title, 11.5f).withExtraKerningFactor(0.10f));
+    g.drawText(title, bar.translated(0.0f, 0.5f), Justification::centred, false);
 }
 
 /* a small red LED (the desktop look) */
