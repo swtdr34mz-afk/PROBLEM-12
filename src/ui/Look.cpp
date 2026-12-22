@@ -48,6 +48,52 @@ float textWidth(const juce::Font &f, const juce::String &t)
     return ga.getBoundingBox(0, -1, true).getWidth();
 }
 
+void drawSheet(juce::Graphics &g, juce::Rectangle<float> r)
+{
+    using namespace juce;
+    /* the desktop look (as REEVES and TREEGONE): a black powder-coated sheet as a camera sees it: charcoal in the light, so the
+     * parts' shadows can be darker than it */
+    g.setGradientFill(ColourGradient(Colour(0xff232427), 0.0f, r.getY(), Colour(0xff1d1e20), 0.0f, r.getBottom(), false));
+    g.fillRect(r);
+    {
+        /* its fine texture: a powder-coated, finely grained steel (the sheet of a classic poly). A tile of tiny grains
+         * made at the screen's own pixels: a height field of fine noise, each grain lit on the lamp's side and shaded on
+         * the other, so the sheet reads as a matte r at arm's length and as grain up close */
+        const float phys = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const int T = 256;
+        Image tile(Image::ARGB, T, T, true);
+        {
+            std::vector<float> n((size_t)(T * T)), h((size_t)(T * T));
+            Random rnd(1212);
+            for (auto &v : n) v = rnd.nextFloat();
+            auto at = [T](const std::vector<float> &a, int x, int y) { return a[(size_t)(((y + T) % T) * T + ((x + T) % T))]; };
+            for (int y = 0; y < T; y++)              /* (the grains: the noise softened over a pixel or two) */
+                for (int x = 0; x < T; x++) {
+                    float sum = 0.0f;
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
+                            sum += at(n, x + dx, y + dy) * ((dx == 0 && dy == 0) ? 4.0f : (dx == 0 || dy == 0) ? 2.0f : 1.0f);
+                    h[(size_t)(y * T + x)] = sum / 16.0f;
+                }
+            const auto &L = rvart::light();
+            const float lx = -0.6f - 0.4f * L.u, ly = -0.8f - 0.2f * L.v;   /* (towards the lamp: above) */
+            Image::BitmapData bd(tile, Image::BitmapData::writeOnly);
+            for (int y = 0; y < T; y++)
+                for (int x = 0; x < T; x++) {
+                    float gx = at(h, x + 1, y) - at(h, x - 1, y), gy = at(h, x, y + 1) - at(h, x, y - 1);
+                    float sh = -(gx * lx + gy * ly) * 2.2f + (at(h, x, y) - 0.5f) * 0.35f;   /* (lit side up, a little tone) */
+                    sh = jlimit(-1.0f, 1.0f, sh);
+                    float a = std::abs(sh) * (sh > 0.0f ? 0.06f : 0.08f);
+                    auto c = sh > 0.0f ? Colour(0xffe6e2da) : Colours::black;
+                    bd.setPixelColour(x, y, c.withAlpha(a));
+                }
+        }
+        g.setFillType(FillType(tile, AffineTransform::scale(1.0f / phys)));
+        g.fillRect(r);
+        g.setOpacity(1.0f);
+    }
+}
+
 void drawName(juce::Graphics &g, juce::Rectangle<float> r, juce::Justification j)
 {
     using namespace juce;

@@ -18,6 +18,7 @@ layer A, again layer B.
 On each the 16 Q-Links turn up to four groups, the top row of Q-Links the first group and so on down. Standard library
 only (Pillow, if there, makes the pictures smaller).
 """
+import hashlib
 import json
 import os
 import shutil
@@ -176,8 +177,11 @@ def main(argv):
         shutil.rmtree(out)
     os.makedirs(out)
     used = set()
+    same = {}                            # (a picture already there under another name: that one, the MPC loads it once)
 
     def use(f):
+        with open(os.path.join(src, f), "rb") as fh:
+            f = same.setdefault(hashlib.sha256(fh.read()).digest(), f)
         used.add(f)
         return f
 
@@ -189,7 +193,7 @@ def main(argv):
             ("menu overlay", overlay("MenuOverlay", O(("version", 1), ("version", 1), ("actions", [FOCUS_LOST]),
                                                       ("withNumbers", False), ("handleName", "Data"))))]
     defined = set()
-    focus = O(("version", 1), ("backgroundColour", "19ffffff"), ("outlineColour", "ffe81f40"), ("backgroundInset", 1.0),
+    focus = O(("version", 1), ("backgroundColour", "19ffffff"), ("outlineColour", "ff45d6e6"), ("backgroundInset", 1.0),
               ("outlineThickness", 1.0))
     names = {}                           # the discrete parameters' names by MPC index (replacementStrings)
 
@@ -197,6 +201,9 @@ def main(argv):
         kids = [entry("panel", "Image", image_data(use(page["background"])), bounds((0, 0, 1280, 628))),
                 entry("layer", "Image", image_data(use(page["labelB" if layer else "labelA"])), bounds(page["labelRect"]))]
         boxes, legends = [], []
+        for pl in page.get("plates", []):    # what only one of a section's four has there: its scales, legends, shadows
+            hide = ["IndexedEnabling/%d/%s/%s" % (pl["slot"], pl["sel"].split("/")[1], pl["sel"])]
+            kids.append(entry("plate", "Image", image_data(use(pl["image"])), bounds(pl["rect"], "No", hide)))
 
         for i, c in enumerate(page["controls"]):
             idx = mpc(c["id"], layer)
@@ -238,7 +245,7 @@ def main(argv):
                     if c.get("slot", -1) >= 0 and c.get("sel"):
                         hide.append("IndexedEnabling/%d/%s/%s" % (c["slot"], c["sel"].split("/")[1], c["sel"]))
                     hide = hide or None
-                    data = O(("version", 2), ("onImage", use(r["image"])), ("offImage", r["image"]), ("buttonId", r["next"]),
+                    data = O(("version", 2), ("onImage", use(r["image"])), ("offImage", use(r["image"])), ("buttonId", r["next"]),
                              ("numButtonsInGroup", c["steps"]), ("handleName", h), ("gestureBehaviour", "Instant"))
                     kids.append(entry(c["id"], "Button", data, bounds(c["rect"], "No", hide, "Hide")))
                 boxes.append((c["id"], c["rect"]))
@@ -328,7 +335,10 @@ def main(argv):
     for f in sorted(used):
         if Image:
             im = Image.open(os.path.join(src, f)).convert("RGB")
-            im.quantize(256, method=Image.MEDIANCUT, dither=Image.NONE).save(os.path.join(out, f), optimize=True)
+            if "_panel" in f or "_plate" in f:   # (the pages themselves in full colour: their few cyan lines stay clean)
+                im.save(os.path.join(out, f), optimize=True)
+            else:
+                im.quantize(256, method=Image.MEDIANCUT, dither=Image.NONE).save(os.path.join(out, f), optimize=True)
         else:
             shutil.copy2(os.path.join(src, f), os.path.join(out, f))
     print("TUI.json: %d tabs, %d components; Q-Links.json; %d pictures in %s" % (len(tabs), len(defs), len(used), out))
