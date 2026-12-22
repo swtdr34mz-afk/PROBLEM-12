@@ -56,7 +56,7 @@ void drawKnobPointer(juce::Graphics &, juce::Rectangle<float> r, float pos, bool
 juce::Point<float> knobTopCentre(juce::Rectangle<float> r, bool soft);
 float knobTopRadius(juce::Rectangle<float> r, bool soft);
 /* a fader's cap at cap (its foot on the panel), height: how far it stands up */
-void drawFaderCapRendered(juce::Graphics &, juce::Rectangle<float> cap, int seed, float height);
+void drawFaderCapRendered(juce::Graphics &, juce::Rectangle<float> cap, int seed, float height, bool shadow = true);
 /* a rubber-capped button: light grey, glowing red-orange when lit (dark: the black DISPLAY PROGRAM cap) */
 /* the desktop look (as REEVES and TREEGONE): over a rendered dark cap, lit red, pressed, under the mouse */
 void drawButtonLight(juce::Graphics &, juce::Rectangle<float> r, bool on, bool down, bool over);

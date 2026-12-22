@@ -393,7 +393,7 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         g.fillEllipse(c.x, c.y, s, s * (0.6f + 0.7f * rnd.nextFloat()));
     }
     /* and over the whole sheet, between the parts: fine dust, brighter where the lamp catches it, a lint fibre now and then */
-    const int m = (int)(r.getWidth() * r.getHeight() * 0.0011f / juce::jmax(0.5f, px));
+    const int m = (int)(r.getWidth() * r.getHeight() * 0.0015f / juce::jmax(0.5f, px));
     for (int i = 0; i < m; i++) {
         auto c = P(rnd.nextFloat(), rnd.nextFloat());
         if (!clear(c, 2.0f)) continue;
@@ -402,20 +402,25 @@ void wear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vect
         g.setColour(Colour(0xffd8d2c4).withAlpha((0.10f + 0.34f * rnd.nextFloat() * rnd.nextFloat()) * lit));
         g.fillEllipse(c.x, c.y, s, s * (0.6f + 0.7f * rnd.nextFloat()));
     }
-    for (int i = 0; i < 16; i++) {
+    /* a few hairs and fibres of dust: thin, curled, lying ON the sheet (a hint of their own shadow away from the lamp) */
+    for (int i = 0; i < 60; i++) {
         auto c = P(rnd.nextFloat(), rnd.nextFloat());
-        if (!clear(c, 10.0f)) continue;
+        const float size = rnd.nextFloat();
+        if (!clear(c, 9.0f)) continue;
         Path f;
         f.startNewSubPath(c);
-        float a = rnd.nextFloat() * 6.283f, len = 4.0f + 9.0f * rnd.nextFloat();
+        float a = rnd.nextFloat() * 6.283f, bend = (rnd.nextFloat() - 0.5f) * 0.9f, len = 4.0f + 11.0f * size * size;
         auto q = c;
-        for (int k = 0; k < 4; k++) {
-            a += (rnd.nextFloat() - 0.5f) * 1.4f;
-            q += Point<float>(std::cos(a), std::sin(a)) * (len * 0.25f);
+        for (int k = 0; k < 6; k++) {
+            a += bend * 0.6f + (rnd.nextFloat() - 0.5f) * 0.5f;
+            q += Point<float>(std::cos(a), std::sin(a)) * (len / 6.0f);
             f.lineTo(q);
         }
-        g.setColour(Colour(0xffcfc9bc).withAlpha(0.10f + 0.12f * rnd.nextFloat()));
-        g.strokePath(f, PathStrokeType(px * 0.8f, PathStrokeType::curved, PathStrokeType::rounded));
+        const auto soft = f.createPathWithRoundedCorners(3.0f);
+        g.setColour(Colours::black.withAlpha(0.35f));
+        g.strokePath(soft, PathStrokeType(px * 1.1f), AffineTransform::translation(-LX * px * 1.2f, -LY * px * 1.2f));
+        g.setColour(Colour(0xffd6d0c4).withAlpha(0.24f + 0.24f * rnd.nextFloat()));
+        g.strokePath(soft, PathStrokeType(px * 0.8f, PathStrokeType::curved, PathStrokeType::rounded));
     }
 }
 
@@ -461,9 +466,9 @@ void rows(int H, const std::function<void(int)> &row)
     for (auto &t : pool) t.join();
 }
 /* the panel under a solid (heights h(x, y)): how much of the lamp it sees, and how close the solid stands */
-template <typename HF> float panelShade(HF &&h, float x, float y, float Hmax, float reach, int nl)
+template <typename HF> float panelShade(HF &&h, float x, float y, float Hmax, float reach, int nl)   /* (nl 0: the contact only) */
 {
-    float lit = 0.0f;
+    float lit = nl > 0 ? 0.0f : 1.0f;
     for (int li = 0; li < nl; li++) {
         const V3 &L = LAMPS[li];
         bool hit = false;
@@ -519,7 +524,7 @@ static juce::Point<float> knobTop(juce::Rectangle<float> r, Tone tone)
  * it has been turned (the crests polished where the fingers grip it, grime in the valleys), a thumb's shine on its
  * top, now and then a fingerprint or a fine scuff. Rendered with its shadow on the panel: the lamp's soft shadow
  * and the dark seam at its foot, traced. */
-void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
+void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone, bool ownShadow)
 {
     using namespace juce;
     const bool hq = isHQ();
@@ -538,7 +543,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
     const float S = d * 1.5f;                                  /* (the picture: the knob and its shadow) */
     const int W = (int)std::ceil(S * sc);
     auto &made = get().knobs;
-    const juce::int64 key = ((juce::int64)W << 40) | ((juce::int64)hq << 36) | ((juce::int64)tone << 32) | (juce::int64)(juce::uint32)seed;
+    const juce::int64 key = ((juce::int64)W << 40) | ((juce::int64)ownShadow << 37) | ((juce::int64)hq << 36) | ((juce::int64)tone << 32) | (juce::int64)(juce::uint32)seed;
     auto it = made.find(key);
     if (it == made.end()) {
         Random vr(seed * 31 + (int)tone);
@@ -586,7 +591,7 @@ void knobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, Tone tone)
                         if (!hit || z <= 0.0f) {
                             /* the panel: the knob's shadow on it */
                             if (sx * sx + sy * sy < Rp * Rp * 2.6f) {   /* (once a pixel: its penumbra is its smoothing) */
-                                if (pixShade < 0.0f) pixShade = panelShade(hfun, sx, sy, Hp, Rp * 0.16f, NL);
+                                if (pixShade < 0.0f) pixShade = panelShade(hfun, sx, sy, Hp, Rp * 0.16f, ownShadow ? NL : 0);
                                 sh += pixShade;
                             }
                             continue;
@@ -794,7 +799,7 @@ void knobPointer(juce::Graphics &g, juce::Rectangle<float> r, float pos, float s
 /* A square plastic cap in its opening in the panel: a soft rounded top, a little dished; its own shade; the middle
  * of its top polished by the fingers that press it (some much, some hardly), grime round its edge and in the gap,
  * the lamp's soft shadow. Pressed: it sits lower, its shadow shorter. */
-void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool down, int seed)
+void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool down, int seed, bool ownShadow)
 {
     const bool dark = style == 1, rev2 = style == 2;
     using namespace juce;
@@ -807,7 +812,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
     const int W = (int)std::ceil((r.getWidth() + 2 * m) * sc), Hh = (int)std::ceil((r.getHeight() + 2 * m) * sc);
     auto &made = get().buttons;
     const juce::int64 key = ((juce::int64)W << 44) | ((juce::int64)Hh << 32) | ((juce::int64)style << 29) | ((juce::int64)(down ? 1 : 0) << 28)
-                            | ((juce::int64)hq << 27) | (juce::int64)(seed & 0x7ffffff);
+                            | ((juce::int64)hq << 27) | ((juce::int64)ownShadow << 26) | (juce::int64)(seed & 0x3ffffff);
     auto it = made.find(key);
     if (it == made.end()) {
         Random vr(seed * 7 + 11);
@@ -842,7 +847,7 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
                             /* the gap in the panel round it, the lamp's soft shadow (down and right), the room's */
                             float gap = dd < 0.9f * sc ? 0.6f : 0.0f;
                             float ds = box(x - lx * capH, y - ly * capH, hw, hh, rad);
-                            float soft = 0.42f * (1.0f - sstep(-0.5f * sc, 2.6f * sc, ds));
+                            float soft = (ownShadow ? 0.42f : 0.0f) * (1.0f - sstep(-0.5f * sc, 2.6f * sc, ds));
                             float ao = 0.30f * (1.0f - sstep(0.0f, 2.2f * sc, dd));
                             sh += jmin(1.0f, jmax(gap, soft + ao));
                             continue;
@@ -891,6 +896,95 @@ void buttonBody(juce::Graphics &g, juce::Rectangle<float> r, int style, bool dow
     Graphics::ScopedSaveState ss(g);
     g.addTransform(buttonSkew(skewSeed, r.getCentre()));
     g.drawImage(it->second, r.expanded(m), RectanglePlacement::stretchToFit);
+}
+
+/* --------------------------------------------------------------------- every part's shadow --- */
+Caster knobCaster(juce::Rectangle<float> r, int seed, Tone tone)
+{
+    const float d = juce::jmin(r.getWidth(), r.getHeight());
+    float dx, dy, sz, rot;
+    knobJitter(seed, d, dx, dy, sz, rot);
+    const float R = knobR(d) * sz;
+    return { r.getCentre().translated(dx, dy), R * 0.97f, R * 0.97f, R * 0.97f, R * (tone == BLACK ? KNOB_TALL : 0.6f), true };
+}
+
+void castShadows(juce::Graphics &g, juce::Rectangle<float> area, const std::vector<Caster> &parts, float res)
+{
+    using namespace juce;
+    const int W = jmax(1, roundToInt(area.getWidth() * res)), Hh = jmax(1, roundToInt(area.getHeight() * res));
+    /* (the shadow's way, per unit of height; a low lamp's no longer than a bit over the part's own height) */
+    const float way = std::hypot(LAMP.x, LAMP.y) / LAMP.z, keep = way > 1.15f ? 1.15f / way : 1.0f;
+    const float lx = -LAMP.x / LAMP.z * keep, ly = -LAMP.y / LAMP.z * keep;
+    const float spread = (0.10f + 0.34f * (1.0f - HARD)) / jmax(0.6f, LAMP.z);  /* (how fast its edge softens: the lamp's size) */
+    struct Box { int x0, y0, x1, y1; };
+    std::vector<Box> at;
+    for (auto &p : parts) {
+        const float far = p.height * 1.6f + 3.0f, sx = lx * p.height, sy = ly * p.height, soft = spread * p.height + 1.5f;
+        auto b = Rectangle<float>(p.hw * 2.0f, p.hh * 2.0f).withCentre(p.c);
+        auto u = b.expanded(far).getUnion(b.translated(sx, sy).expanded(soft)).translated(-area.getX(), -area.getY());
+        at.push_back({ (int)std::floor(u.getX() * res), (int)std::floor(u.getY() * res), (int)std::ceil(u.getRight() * res), (int)std::ceil(u.getBottom() * res) });
+    }
+    Image img(Image::ARGB, W, Hh, true, SoftwareImageType());
+    {
+        Image::BitmapData bd(img, Image::BitmapData::writeOnly);
+        rows(Hh, [&](int py) {
+            std::vector<float> lamp((size_t)W, 0.0f), room((size_t)W, 1.0f);
+            const float y = area.getY() + ((float)py + 0.5f) / res;
+            bool any = false;
+            for (size_t i = 0; i < parts.size(); i++) {
+                const auto &b = at[i];
+                if (py < b.y0 || py >= b.y1) continue;
+                const auto &p = parts[i];
+                any = true;
+                auto dist = [&p](float qx, float qy) {                        /* (to the foot's outline: outside > 0) */
+                    if (p.round) return std::sqrt(qx * qx + qy * qy) - p.hw;
+                    float ax = std::fabs(qx) - (p.hw - p.rad), ay = std::fabs(qy) - (p.hh - p.rad);
+                    float ox = jmax(ax, 0.0f), oy = jmax(ay, 0.0f);
+                    return std::sqrt(ox * ox + oy * oy) + jmin(jmax(ax, ay), 0.0f) - p.rad;
+                };
+                const int n = jlimit(4, 14, (int)std::ceil(p.height * 0.75f));
+                for (int px = jmax(0, b.x0); px < jmin(W, b.x1); px++) {
+                    const float x = area.getX() + ((float)px + 0.5f) / res, qx = x - p.c.x, qy = y - p.c.y;
+                    float s = 0.0f;
+                    for (int k = 0; k <= n && s < 0.999f; k++) {
+                        const float z = p.height * (float)k / (float)n, w = 0.5f + spread * z;
+                        s = jmax(s, 1.0f - sstep(-w, w, dist(qx - lx * z, qy - ly * z)));
+                    }
+                    lamp[(size_t)px] = jmax(lamp[(size_t)px], s);
+                    const float d = jmax(0.0f, dist(qx, qy)), far = p.height * 1.6f + 3.0f;
+                    const float ao = (0.34f * std::exp(-d / (p.height * 0.14f + 0.4f)) + 0.24f * std::exp(-d / (p.height * 0.5f + 0.6f))) * (1.0f - sstep(far * 0.6f, far, d));
+                    room[(size_t)px] *= 1.0f - ao;
+                }
+            }
+            if (!any) return;
+            auto *line = (PixelARGB *)bd.getLinePointer(py);
+            for (int px = 0; px < W; px++) {
+                float a = 1.0f - (1.0f - 0.58f * lamp[(size_t)px]) * room[(size_t)px];
+                if (a > 0.002f) line[px] = PixelARGB((uint8)std::lround(jmin(1.0f, a) * 255.0f), 0, 0, 0);
+            }
+        });
+    }
+    g.setOpacity(1.0f);
+    g.setImageResamplingQuality(Graphics::highResamplingQuality);
+    g.drawImage(img, area, RectanglePlacement::stretchToFit);
+}
+
+void lampOverAll(juce::Graphics &g, juce::Rectangle<float> r)
+{
+    using namespace juce;
+    const float m = jmin(0.7f, std::hypot(current.u, current.v));
+    const Point<float> pool(r.getCentreX() + LX * r.getWidth() * 0.46f * m, r.getCentreY() + LY * r.getHeight() * 0.75f * m);
+    const Point<float> far(r.getCentreX() - LX * r.getWidth() * 0.6f, r.getCentreY() - LY * r.getHeight() * 0.6f);
+    const float len = pool.getDistanceFrom(far);
+    ColourGradient lift(Colour(0xfffff3e2).withAlpha(0.055f * m), pool.x, pool.y, Colour(0xfffff3e2).withAlpha(0.0f), pool.x + len * 0.55f, pool.y, true);
+    lift.addColour(0.5, Colour(0xfffff3e2).withAlpha(0.018f * m));
+    g.setGradientFill(lift);
+    g.fillRect(r);
+    ColourGradient fall(Colours::transparentBlack, pool.x, pool.y, Colours::black.withAlpha(0.27f * m), pool.x + len, pool.y, true);
+    fall.addColour(0.30, Colours::transparentBlack);
+    fall.addColour(0.65, Colours::black.withAlpha(0.10f * m));
+    g.setGradientFill(fall);
+    g.fillRect(r);
 }
 
 } // namespace rvart
