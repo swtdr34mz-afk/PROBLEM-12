@@ -131,6 +131,7 @@ public:
     explicit Problem12Editor(Problem12Processor &);
     void placeHelp();
     void resized() override;
+    void parentHierarchyChanged() override;
     bool sized = false;
 
 private:

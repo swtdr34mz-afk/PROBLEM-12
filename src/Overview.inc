@@ -33,13 +33,13 @@ public:
             capScale = sc;
             capLight = rvart::light();
             const juce::Rectangle<float> sa(CAP_W + 2 * ROOM, CAP_H + 2 * ROOM);     /* (its shadow, as every part's) */
-            shadeImage = juce::Image(juce::Image::ARGB, (int)std::ceil(sa.getWidth() * sc), (int)std::ceil(sa.getHeight() * sc), true);
+            shadeImage = rvart::picture(juce::Image::ARGB, (int)std::ceil(sa.getWidth() * sc), (int)std::ceil(sa.getHeight() * sc), true);
             {
                 juce::Graphics sg(shadeImage);
                 sg.addTransform(juce::AffineTransform::scale(sc));
                 rvart::castShadows(sg, sa, {{sa.getCentre(), CAP_W * 0.5f, CAP_H * 0.5f, 3.0f, CAP_Z, false}}, juce::jmax(1.0f, sc));
             }
-            capImage = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil((CAP_W + 2 * padX) * sc)), juce::jmax(1, (int)std::ceil((CAP_H + padTop + padBottom) * sc)), true);
+            capImage = rvart::picture(juce::Image::ARGB, juce::jmax(1, (int)std::ceil((CAP_W + 2 * padX) * sc)), juce::jmax(1, (int)std::ceil((CAP_H + padTop + padBottom) * sc)), true);
             juce::Graphics cg(capImage);
             cg.addTransform(juce::AffineTransform::scale(sc));
             drawFaderCapRendered(cg, {padX, padTop, CAP_W, CAP_H}, seed, CAP_Z, false);

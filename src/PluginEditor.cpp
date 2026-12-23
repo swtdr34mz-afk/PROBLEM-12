@@ -1627,7 +1627,7 @@ void Panel::paint(juce::Graphics &g)
     float full = sharp.full(sc);
     if (sharp.remake(background, backgroundScale, full)) {
         backgroundScale = full;
-        background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
+        background = rvart::picture(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
         juce::Graphics bg(background);
         bg.addTransform(juce::AffineTransform::scale(full));
         paintBackground(bg, full);
@@ -1764,6 +1764,18 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
         addAndMakeVisible(*welcomeCard);
         welcomeCard->setBounds(getLocalBounds());
     }
+}
+
+/* Windows: the window drawn by JUCE's software renderer, not Direct2D. With Direct2D every small change (an LFO's LED,
+ * thirty times a second) cost a composed frame of the whole window: a full core without a fast graphics card. The
+ * panel is one kept picture, so in software only the changed spot is copied */
+void Problem12Editor::parentHierarchyChanged()
+{
+#if JUCE_WINDOWS
+    if (auto *peer = getPeer())
+        if (int i = peer->getAvailableRenderingEngines().indexOf("Software Renderer"); i >= 0 && peer->getCurrentRenderingEngine() != i)
+            peer->setCurrentRenderingEngine(i);
+#endif
 }
 
 /* the "?": right beside the PHONE button, the same place in every plugin */

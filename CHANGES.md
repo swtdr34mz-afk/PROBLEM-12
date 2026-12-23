@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Windows, fixed: high CPU load while the window is open - every blinking LED had the graphics system redraw the whole window; now only the spot that changed is drawn
+- The displays take less work to draw on every system
 
 ## 2.3
 - MPC: the pages in the panel's new look: black and cyan, one lamp and real shadows, the new name; larger knobs and buttons spread over the whole screen
