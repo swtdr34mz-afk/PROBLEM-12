@@ -1,0 +1,29 @@
+name: bench
+on: { push: { branches: ['bench/**'] } }
+jobs:
+  bench:
+    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: new, submodules: true }
+      - uses: actions/checkout@v4
+        with: { path: old, submodules: true, ref: 8dc9c05d70385c89af4b36acafc0da1c24eea05e }
+      - uses: actions/checkout@v4
+        with: { repository: juce-framework/JUCE, ref: 8.0.15, path: JUCE }
+      - shell: bash
+        run: |
+          for d in new old; do
+            cp new/tools/bench/bench.cpp $d/tools/snapshot.cpp
+            sed -i.bak 's/target_compile_definitions(Problem12Shot PRIVATE /&JUCE_MODAL_LOOPS_PERMITTED=1 NOMINMAX=1 /' $d/CMakeLists.txt
+            cmake -S $d -B b$d -DCMAKE_BUILD_TYPE=Release -DP12_SNAPSHOT=ON -DP12_JUCE_DIR="$PWD/JUCE" > /dev/null
+            cmake --build b$d --config Release --target Problem12Shot --parallel 4 | grep -E "error|Built|->" | tail -5
+          done
+          run() { x=$(find b$1 -type f \( -name Problem12Shot -o -name Problem12Shot.exe \) | head -1); shift; echo "### $*"; "$x" $1 $2 $3 || true; }
+          if [ "$RUNNER_OS" = Windows ]; then
+            for r in 1 2; do run old 1 1; run old 1 0; run new 1; run new 1 1; done
+            run new 1.27; run new 1 0 win_new.png; run old 1 1 win_old.png
+          else for r in 1 2; do run old 1; run new 1; done; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.os }}", path: "*.png", if-no-files-found: ignore }
