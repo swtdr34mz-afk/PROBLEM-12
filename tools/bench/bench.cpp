@@ -49,7 +49,7 @@ int main(int c,char**v){juce::ScopedJuceInitialiser_GUI g;auto bp=std::make_uniq
   b.gui("ten knobs automated",[&](int i){for(int k=0;k<10;k++)set(p.lp(0,k*7),i);});};
  {double c=cpu(),t1=now();for(int i=1;i<=5;i++){ed->setSize((int)(Problem12Panel::W*scale)-i*40,(int)((Problem12Panel::W*scale-i*40)*Problem12Panel::H/Problem12Panel::W));juce::MessageManager::getInstance()->runDispatchLoopUntil(400);}
  std::printf("  one step of resizing: %.2f s cpu\n",(cpu()-c)/5);(void)t1;}
- all("studio light");if(c>3){auto im=ed->getPeer()->createSnapshot();juce::FileOutputStream os(juce::File::getCurrentWorkingDirectory().getChildFile(v[3]));juce::PNGImageFormat().writeImageToStream(im,os);}
+ all("studio light");if(c>3){auto im=juce::createSnapshotOfNativeWindow(ed->getPeer()->getNativeHandle());juce::FileOutputStream os(juce::File::getCurrentWorkingDirectory().getChildFile(v[3]));juce::PNGImageFormat().writeImageToStream(im,os);}
  for(int s=1;s<rvart::NSCENES;s++){pan->applyLight(rvart::scene(s),true);juce::MessageManager::getInstance()->runDispatchLoopUntil(3000);std::printf("scene %d %s: ",s,rvart::sceneName(s));b.gui("notes, 4 LFOs",[](int){});}
  pan->applyLight(rvart::scene(0),true);
  std::fflush(stdout);std::_Exit(0);}
