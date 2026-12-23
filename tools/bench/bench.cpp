@@ -19,6 +19,7 @@ static double pt0=0,paintT=0;static int paints=0;static double area=0;static juc
 struct Mark:juce::Component{bool end;Mark(bool e):end(e){setInterceptsMouseClicks(false,false);}
  void paint(juce::Graphics&g)override{if(!end)pt0=now();else{paintT+=now()-pt0;paints++;lastClip=g.getClipBounds();area+=(double)lastClip.getWidth()*lastClip.getHeight();}}};
 static int loops=0;
+struct Host:juce::Component{Host(){setOpaque(true);}void paint(juce::Graphics&g)override{g.fillAll(juce::Colours::black);}void childBoundsChanged(juce::Component*c)override{setSize(c->getWidth(),c->getHeight());}};
 struct Bench{
  Problem12Processor proc; juce::AudioBuffer<float> buf{2,512};
  void blocks(int n,juce::MidiBuffer m={}){for(int i=0;i<n;i++){buf.clear();proc.processBlock(buf,m);m.clear();}}
@@ -37,7 +38,7 @@ int main(int c,char**v){juce::ScopedJuceInitialiser_GUI g;auto bp=std::make_uniq
   for(int hi=0;hi<2;hi++)for(int mode=0;mode<2;mode++){par("voices",1);par("quality",hi);p.setCurrentProgram(1);par("voices",1);par("quality",hi);p.pp(G_LAYER_MODE)->setValueNotifyingHost(mode?0.5f:0.0f);b.blocks(50);b.chord(12);
   b.audio(juce::String(juce::String(hi?"HIGH":"ECO")+(mode?" stack":" single")+", 12 keys").toRawUTF8());b.off();}
   p.setCurrentProgram(1);par("voices",0);b.blocks(50);}
- double t=now();std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());ed->setSize(Problem12Panel::W*scale,Problem12Panel::H*scale);static Mark m0(false),m1(true);ed->addAndMakeVisible(m0,0);m0.setBounds(ed->getLocalBounds());m0.toBack();ed->addAndMakeVisible(m1);m1.setBounds(ed->getLocalBounds());m1.setAlwaysOnTop(true);noX();ed->addToDesktop(0);noX();if(c>2)if(auto*pe=ed->getPeer())pe->setCurrentRenderingEngine(atoi(v[2]));{auto*pe=ed->getPeer();std::printf("engine %s\n",pe->getAvailableRenderingEngines()[pe->getCurrentRenderingEngine()].toRawUTF8());}ed->setVisible(true);
+ double t=now();std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());ed->setSize(Problem12Panel::W*scale,Problem12Panel::H*scale);static Mark m0(false),m1(true);ed->addAndMakeVisible(m0,0);m0.setBounds(ed->getLocalBounds());m0.toBack();ed->addAndMakeVisible(m1);m1.setBounds(ed->getLocalBounds());m1.setAlwaysOnTop(true);static Host host;host.addAndMakeVisible(*ed);host.setSize(ed->getWidth(),ed->getHeight());host.setVisible(true);noX();host.addToDesktop(0);noX();if(c>2)if(auto*pe=ed->getPeer())pe->setCurrentRenderingEngine(atoi(v[2]));{auto*pe=ed->getPeer();std::printf("engine %s\n",pe->getAvailableRenderingEngines()[pe->getCurrentRenderingEngine()].toRawUTF8());}ed->setVisible(true);
  juce::MessageManager::getInstance()->runDispatchLoopUntil(3000);std::printf("open %.1f s\n",now()-t);
 
  Problem12Panel*pan=nullptr;for(auto*k:ed->getChildren())if(auto*q=dynamic_cast<Problem12Panel*>(k))pan=q;
