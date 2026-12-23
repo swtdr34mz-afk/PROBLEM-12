@@ -15,15 +15,19 @@ static int ign(void*,void*){return 0;}
 static void noX(){if(void*h=dlopen("libX11.so.6",RTLD_NOW))((void*(*)(int(*)(void*,void*)))dlsym(h,"XSetErrorHandler"))(ign);}
 #endif
 static double now(){return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();}
+static double pt0=0,paintT=0;static int paints=0;static double area=0;static juce::Rectangle<int> lastClip;
+struct Mark:juce::Component{bool end;Mark(bool e):end(e){setInterceptsMouseClicks(false,false);}
+ void paint(juce::Graphics&g)override{if(!end)pt0=now();else{paintT+=now()-pt0;paints++;lastClip=g.getClipBounds();area+=(double)lastClip.getWidth()*lastClip.getHeight();}}};
+static int loops=0;
 struct Bench{
  Problem12Processor proc; juce::AudioBuffer<float> buf{2,512};
  void blocks(int n,juce::MidiBuffer m={}){for(int i=0;i<n;i++){buf.clear();proc.processBlock(buf,m);m.clear();}}
  void audio(const char*n){double c=cpu();blocks(940);std::printf("  audio %-26s %6.1f %% of a core\n",n,(cpu()-c)/(940*512/48000.0)*100);}
  void chord(int k){juce::MidiBuffer m;for(int i=0;i<k;i++)m.addEvent(juce::MidiMessage::noteOn(1,40+i*4,(juce::uint8)100),i);blocks(1,m);}
  void off(){juce::MidiBuffer m;for(int i=0;i<128;i++)m.addEvent(juce::MidiMessage::noteOff(1,i),0);blocks(1,m);blocks(3000);}
- void gui(const char*n,std::function<void(int)> f){auto*mm=juce::MessageManager::getInstance();double t0=now(),guiT=0,c0;int i=0;
-  while(now()-t0<5){double s=now();blocks(3);f(i++);c0=cpu();mm->runDispatchLoopUntil(5);while(now()-s<0.032)mm->runDispatchLoopUntil(2);guiT+=cpu()-c0;}
-  std::printf("  window %-25s %6.1f %% of a core\n",n,guiT/(now()-t0)*100);}
+ void gui(const char*n,std::function<void(int)> f){auto*mm=juce::MessageManager::getInstance();double t0=now(),guiT=0,c0;int i=0;paints=0;paintT=0;area=0;loops=0;double w=0;
+  while(now()-t0<5){double s=now();blocks(3);f(i++);c0=cpu();double w0=now();mm->runDispatchLoopUntil(5);while(now()-s<0.032){mm->runDispatchLoopUntil(2);loops++;}guiT+=cpu()-c0;w+=now()-w0;}
+  std::printf("  window %-25s %6.1f %% of a core\n",n,guiT/(now()-t0)*100);double T=now()-t0;std::printf("      paints %.0f/s, %.2f ms each, last clip %s, mean area %.0f px, in loop %.0f %%, loops %.0f/s\n",paints/T,paints?paintT/paints*1000:0,lastClip.toString().toRawUTF8(),paints?area/paints:0,w/T*100,loops/T);}
 };
 int main(int c,char**v){juce::ScopedJuceInitialiser_GUI g;auto bp=std::make_unique<Bench>();auto&b=*bp;auto&p=b.proc;float scale=c>1?atof(v[1]):1;
  p.setPlayConfigDetails(0,2,48000,512);p.prepareToPlay(48000,512);
@@ -33,7 +37,7 @@ int main(int c,char**v){juce::ScopedJuceInitialiser_GUI g;auto bp=std::make_uniq
   for(int hi=0;hi<2;hi++)for(int mode=0;mode<2;mode++){par("voices",1);par("quality",hi);p.setCurrentProgram(1);par("voices",1);par("quality",hi);p.pp(G_LAYER_MODE)->setValueNotifyingHost(mode?0.5f:0.0f);b.blocks(50);b.chord(12);
   b.audio(juce::String(juce::String(hi?"HIGH":"ECO")+(mode?" stack":" single")+", 12 keys").toRawUTF8());b.off();}
   p.setCurrentProgram(1);par("voices",0);b.blocks(50);}
- double t=now();std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());ed->setSize(Problem12Panel::W*scale,Problem12Panel::H*scale);noX();ed->addToDesktop(0);noX();if(c>2)if(auto*pe=ed->getPeer())pe->setCurrentRenderingEngine(atoi(v[2]));{auto*pe=ed->getPeer();std::printf("engine %s\n",pe->getAvailableRenderingEngines()[pe->getCurrentRenderingEngine()].toRawUTF8());}ed->setVisible(true);
+ double t=now();std::unique_ptr<juce::AudioProcessorEditor> ed(p.createEditor());ed->setSize(Problem12Panel::W*scale,Problem12Panel::H*scale);static Mark m0(false),m1(true);ed->addAndMakeVisible(m0,0);m0.setBounds(ed->getLocalBounds());m0.toBack();ed->addAndMakeVisible(m1);m1.setBounds(ed->getLocalBounds());m1.setAlwaysOnTop(true);noX();ed->addToDesktop(0);noX();if(c>2)if(auto*pe=ed->getPeer())pe->setCurrentRenderingEngine(atoi(v[2]));{auto*pe=ed->getPeer();std::printf("engine %s\n",pe->getAvailableRenderingEngines()[pe->getCurrentRenderingEngine()].toRawUTF8());}ed->setVisible(true);
  juce::MessageManager::getInstance()->runDispatchLoopUntil(3000);std::printf("open %.1f s\n",now()-t);
 
  Problem12Panel*pan=nullptr;for(auto*k:ed->getChildren())if(auto*q=dynamic_cast<Problem12Panel*>(k))pan=q;
