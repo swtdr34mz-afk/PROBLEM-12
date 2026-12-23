@@ -114,6 +114,14 @@ private:
     std::vector<Live *> live;
     juce::Image background;
     float backgroundScale = 0.0f;
+    /* a new size is rendered once it has stood still (until then the picture is stretched) */
+    static constexpr juce::uint32 SETTLE_MS = 180;
+    bool settled(float scale);
+    float wantScale = 0.0f;
+    juce::uint32 wantSince = 0;
+public:
+    bool settling = false;
+private:
     juce::Component::SafePointer<juce::AlertWindow> dialog;
     template <class T, class... A> T *add(A &&...a);
     struct Page : juce::Component {
@@ -131,6 +139,7 @@ public:
     explicit Problem12Editor(Problem12Processor &);
     void placeHelp();
     void resized() override;
+    void parentHierarchyChanged() override;
     bool sized = false;
 
 private:

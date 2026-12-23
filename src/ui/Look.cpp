@@ -14,6 +14,7 @@ struct Store
     juce::Typeface::Ptr t[6];
     juce::Image tag;
     std::map<int, juce::Image> coat;
+    std::map<std::pair<int, int>, juce::Image> glass;   /* (the displays' reflection, by size: made once) */
     std::map<int64_t, juce::Image> knobs;          /* (the rendered knob bodies, by size and variant) */
 };
 static Store *store = nullptr;
@@ -61,7 +62,7 @@ void drawSheet(juce::Graphics &g, juce::Rectangle<float> r)
          * the other, so the sheet reads as a matte r at arm's length and as grain up close */
         const float phys = jmax(1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
         const int T = 256;
-        Image tile(Image::ARGB, T, T, true);
+        Image tile = rvart::picture(Image::ARGB, T, T);
         {
             std::vector<float> n((size_t)(T * T)), h((size_t)(T * T));
             Random rnd(1212);
@@ -305,7 +306,7 @@ void drawKnobBody(juce::Graphics &g, juce::Rectangle<float> r, int seed, bool so
     if (auto it = made.find(key); it != made.end()) {
         g.drawImage(it->second, Rectangle<float>(d, d).withCentre(c), RectanglePlacement::stretchToFit);
     } else {
-    Image img(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
+    Image img = rvart::picture(Image::ARGB, jmax(1, W), jmax(1, Hh));
     {
     Image::BitmapData bd(img, Image::BitmapData::writeOnly);
     const float cx = (float)W * 0.5f, cy = (float)Hh * 0.5f;
@@ -491,7 +492,7 @@ void drawFaderCapRendered(juce::Graphics &g, juce::Rectangle<float> cap, int see
     };
     const float pad = 3.0f * sc;
     const int W = (int)std::ceil(hw * 2.0f + pad * 2.0f), Hh = (int)std::ceil(hh * 2.0f + pad * 2.0f + Hp * VIEW_TAN);
-    Image img(Image::ARGB, jmax(1, W), jmax(1, Hh), true);
+    Image img = rvart::picture(Image::ARGB, jmax(1, W), jmax(1, Hh));
     {
         Image::BitmapData bd(img, Image::BitmapData::writeOnly);
         const float cx = (float)W * 0.5f, cy = pad + hh + Hp * VIEW_TAN;
@@ -950,7 +951,7 @@ static juce::Image makeCoat(float sc)
         for (int x = 0; x < T; x++)
             h[(size_t)(y * T + x)] += amp * (0.55f + 0.45f * std::sin((float)x * f + ph));
     }
-    Image im(Image::ARGB, T, T, true);
+    Image im = rvart::picture(Image::ARGB, T, T);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     const float LX = lampAt(0), LY = lampAt(1), lz = 0.5f, ln = std::sqrt(LX * LX + LY * LY + lz * lz);
     const float lx = LX / ln, ly = LY / ln, lzz = lz / ln, k = 0.55f;
@@ -1260,8 +1261,9 @@ void drawGlass(juce::Graphics &g, juce::Rectangle<float> glass)
     g.reduceClipRegion(glass.toNearestInt());
     const float w = glass.getWidth(), h = glass.getHeight();
     const int iw = jmax(8, roundToInt(w * 0.5f)), ih = jmax(8, roundToInt(h * 0.5f));
-    Image im(Image::ARGB, iw, ih, true, SoftwareImageType());
-    {
+    Image &im = get().glass[{roundToInt(w), roundToInt(h)}];
+    if (im.isNull()) {
+        im = Image(Image::ARGB, iw, ih, true, SoftwareImageType());
         auto smooth = [](float a, float b, float x) { float t = jlimit(0.0f, 1.0f, (x - a) / (b - a)); return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f); };
         Image::BitmapData bd(im, Image::BitmapData::writeOnly);
         for (int y = 0; y < ih; y++)

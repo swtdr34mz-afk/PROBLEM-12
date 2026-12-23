@@ -81,7 +81,11 @@ struct Sharp
         if (!cache.isValid() || std::fabs(density - cacheDensity) > 0.02f) {
             cacheDensity = density;
             const float zd = juce::jmin(density, 8.0f);
-            cache = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(r.getWidth() * zd)), juce::jmax(1, (int)std::ceil(r.getHeight() * zd)), true);
+            cache = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(r.getWidth() * zd)), juce::jmax(1, (int)std::ceil(r.getHeight() * zd)), true
+#if JUCE_WINDOWS
+                                , juce::SoftwareImageType()   /* (the window is drawn in software there) */
+#endif
+            );
             juce::Graphics zg(cache);
             zg.addTransform(juce::AffineTransform::translation(-r.getX(), -r.getY()).scaled(zd));
             paintPart(zg, zd);

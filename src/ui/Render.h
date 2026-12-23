@@ -9,6 +9,17 @@
 
 namespace rvart {
 
+/* a picture kept by the window. On Windows in main memory: the window is drawn by JUCE's software renderer there (see
+ * Problem12Editor::parentHierarchyChanged), and a picture on the graphics card would be read back at every draw */
+inline juce::Image picture(juce::Image::PixelFormat format, int w, int h, bool clear = true)
+{
+#if JUCE_WINDOWS
+    return juce::Image(format, w, h, clear, juce::SoftwareImageType());
+#else
+    return juce::Image(format, w, h, clear);
+#endif
+}
+
 enum Tone { WHITE, CYAN, DARK, BLACK };
 
 void releaseRendered();                   /* (the rendered parts: freed with the last instance, or when the light changes) */

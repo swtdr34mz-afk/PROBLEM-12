@@ -1625,9 +1625,15 @@ void Panel::paint(juce::Graphics &g)
 {
     float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
     float full = sharp.full(sc);
-    if (sharp.remake(background, backgroundScale, full)) {
+    /* a new size: rendered anew once it has stood still for a moment; until then the picture is only stretched (dragging
+     * the window's corner, or a host that changes the size again and again, would render the whole panel every time) */
+    const bool renew = sharp.remake(background, backgroundScale, full);
+    if (renew && !background.isNull() && !settled(full)) {
+        settling = true;
+    } else if (renew) {
+        settling = false;
         backgroundScale = full;
-        background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
+        background = rvart::picture(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
         juce::Graphics bg(background);
         bg.addTransform(juce::AffineTransform::scale(full));
         paintBackground(bg, full);
@@ -1708,8 +1714,21 @@ void Panel::paintOverChildren(juce::Graphics &g)
     }
 }
 
+/* whether this scale has been asked for long enough */
+bool Panel::settled(float scale)
+{
+    const auto now = juce::Time::getMillisecondCounter();
+    if (std::fabs(scale - wantScale) > 0.001f) {
+        wantScale = scale;
+        wantSince = now;
+    }
+    return now - wantSince >= SETTLE_MS;
+}
+
 void Panel::timerCallback()
 {
+    if (settling && juce::Time::getMillisecondCounter() - wantSince >= SETTLE_MS)
+        repaint();                               /* (the size stands still: sharp now) */
     for (auto *l : live)
         l->poll();
 }
@@ -1764,6 +1783,18 @@ Problem12Editor::Problem12Editor(Problem12Processor &p) : AudioProcessorEditor(&
         addAndMakeVisible(*welcomeCard);
         welcomeCard->setBounds(getLocalBounds());
     }
+}
+
+/* Windows: the window drawn by JUCE's software renderer, not Direct2D. The panel is one kept picture, so in software only
+ * the changed spots are copied; Direct2D composes them on the graphics card, and without a fast one that is done by the
+ * processor: with several knobs automated about 35 % of a core against 10 % (measured on a machine without one) */
+void Problem12Editor::parentHierarchyChanged()
+{
+#if JUCE_WINDOWS
+    if (auto *peer = getPeer())
+        if (int i = peer->getAvailableRenderingEngines().indexOf("Software Renderer"); i >= 0 && peer->getCurrentRenderingEngine() != i)
+            peer->setCurrentRenderingEngine(i);
+#endif
 }
 
 /* the "?": right beside the PHONE button, the same place in every plugin */
