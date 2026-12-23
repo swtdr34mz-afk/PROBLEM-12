@@ -16,7 +16,7 @@ jobs:
         with: { repository: juce-framework/JUCE, ref: 8.0.15, path: JUCE }
       - shell: bash
         run: |
-          for d in new old v21; do
+          for d in new old; do
             cp new/tools/bench/bench.cpp $d/tools/snapshot.cpp
             sed -i.bak 's/target_compile_definitions(Problem12Shot PRIVATE /&JUCE_MODAL_LOOPS_PERMITTED=1 NOMINMAX=1 /' $d/CMakeLists.txt
             cmake -S $d -B b$d -DCMAKE_BUILD_TYPE=Release -DP12_SNAPSHOT=ON -DP12_JUCE_DIR="$PWD/JUCE" > /dev/null
@@ -24,7 +24,7 @@ jobs:
           done
           run() { x=$(find b$1 -type f \( -name Problem12Shot -o -name Problem12Shot.exe \) | head -1); echo "### $*"; shift; "$x" $1 $2 $3 || true; }
           if [ "$RUNNER_OS" = Windows ]; then
-            for r in 1 2; do run v21 1 1; run old 1 1; run old 1 0; run new 1; run new 1 1; done; run new 1 0 win_new.png; run old 1 1 win_old.png
+            for r in 1 2; do run old 1 1; run new 1; done; run new 1 0 win_new.png; run old 1 1 win_old.png
           else for r in 1 2; do run old 1; run new 1; done; fi
       - uses: actions/upload-artifact@v4
         with: { name: "shots-${{ matrix.os }}", path: "*.png", if-no-files-found: ignore }
