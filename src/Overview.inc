@@ -29,7 +29,9 @@ public:
         /* the cap, rendered once (at this scale) and moved */
         float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
         const float padX = 10.0f, padTop = 8.0f, padBottom = 10.0f;
-        if (capImage.isNull() || sc != capScale || !rvart::sameLight(capLight, rvart::light())) {
+        auto *panel = findParentComponentOfClass<Panel>();
+        const bool stretch = panel != nullptr && panel->settling;                    /* (the window being resized) */
+        if (capImage.isNull() || (sc != capScale && !stretch) || !rvart::sameLight(capLight, rvart::light())) {
             capScale = sc;
             capLight = rvart::light();
             const juce::Rectangle<float> sa(CAP_W + 2 * ROOM, CAP_H + 2 * ROOM);     /* (its shadow, as every part's) */
