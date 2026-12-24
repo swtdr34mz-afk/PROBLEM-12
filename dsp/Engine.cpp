@@ -913,7 +913,9 @@ void Engine::envStep(Env &e, int ei, const Voice &v, const int16_t *P, float &tg
     static const int REP[4] = {L_FREP, L_AREP, L_ENV3 + E_REP, L_ENV3 + AUX_N + E_REP};
     const int16_t *Q = P + BASE[ei];             /* delay, attack, decay, sustain, release */
     lin = false;
-    float dt = (float)CH / sr / v.vcmEnv;   /* (VCM: this card's envelopes a shade quicker or slower) */
+    /* VCM: all of this card's envelopes a shade quicker or slower - delay, attack, decay and release */
+    float dt = (float)CH / sr / v.vcmEnv;
+    rate *= v.vcmEnv;
     if (e.st == ES_DELAY) {
         e.dly -= dt;
         if (e.dly <= 0.0f)
