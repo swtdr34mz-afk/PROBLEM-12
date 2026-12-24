@@ -7,6 +7,7 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
+#include "../common/SwtdGlide.h"
 #include "Engine.h"
 #include "SwtdMidiLearn.h"
 #include "Presets.h"
@@ -111,6 +112,7 @@ private:
     juce::RangedAudioParameter *lparam[2][pt::NLAYER] = {};
     juce::RangedAudioParameter *pparam[pt::NPROGRAM] = {};
     int16_t sentL[2][pt::NLAYER] = {}, sentP[pt::NPROGRAM] = {};
+    swtd::Glide glide;                       /* knobs on their way: no steps, no clicks (layer A, layer B, the program) */
     int sentVoices = -1, sentQuality = -1;
     int program = 0;
     float lastGain = -1.0f;

@@ -1,6 +1,7 @@
 # PROBLEM 12 – changes
 
 The newest first. Pull requests put their notes under "## Unreleased", each point on one line (the notes go into the
+- Turning a knob or automating it is smooth now: volume, pan, envelope amounts and the delays no longer move in small steps <!-- no-announce -->
 Discord post as they are; `[minor]` / `[major]` on a line for a bigger version step, `<!-- no-announce -->` for no
 post), and leave VERSION alone. After the merge into main the release is made by itself (auto-release.yml): it
 raises the version, renames "## Unreleased" to it, builds the downloads into the release, and the website and the

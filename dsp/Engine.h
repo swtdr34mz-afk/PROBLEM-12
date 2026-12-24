@@ -40,6 +40,25 @@ namespace pt
 constexpr int MAXV = 12, CH = 16, NKEYS = 32;
 constexpr int FBN = 32768;                       /* the feedback line (at the oscillators' rate) */
 
+/* the program as it sounds: a knob on its way (swtd::Glide) is between two steps. (Program's own: whole numbers) */
+struct Live : Program {
+    float layer[2][NLAYER];
+    float prog[NPROGRAM];
+    Live &operator=(const Program &o)
+    {
+        static_cast<Program &>(*this) = o;
+        for (int l = 0; l < 2; l++)
+            for (int i = 0; i < NLAYER; i++)
+                layer[l][i] = o.layer[l][i];
+        for (int i = 0; i < NPROGRAM; i++)
+            prog[i] = o.prog[i];
+        return *this;
+    }
+    static int16_t whole(float v) { return (int16_t)(v < 0.0f ? v - 0.5f : v + 0.5f); }
+    void setLayer(int l, int i, float v) { layer[l][i] = v; Program::layer[l][i] = whole(v); }
+    void setProg(int i, float v) { prog[i] = v; Program::prog[i] = whole(v); }
+};
+
 class Engine
 {
 public:
@@ -48,8 +67,8 @@ public:
     void prepare(double sampleRate);
     void setProgram(const Program &p);
     const Program &program() const { return prog; }
-    void setParam(int layer, int p, int v);
-    void setProgramParam(int p, int v);
+    void setParam(int layer, int p, float v);
+    void setProgramParam(int p, float v);
     void setQuality(int q);                      /* 1 HIGH: the voices at 2x; 0 ECO: at the rate */
     void setVoices(int n);                       /* 12 (the Prophet 12's) or 6 (half the CPU) */
     int voiceCount() const { return nVoices; }
@@ -163,7 +182,7 @@ private:
     };
 
     struct Layer {
-        const int16_t *P = nullptr;
+        const float *P = nullptr;
         swtd_vcm_card_t vcm[MAXV * 4] = {};    /* VCM: a card per voice and oscillator */
         int vcmAt = -1;
         float lfoPh[4] = {}, lfoSh[4] = {}, lfoShow[4] = {};
@@ -190,7 +209,7 @@ private:
         float vol = 1.0f;
     };
 
-    Program prog;
+    Live prog;
     Layer L_[2];
     Voice V[MAXV];
     std::vector<float> fbMem, dlyMem;
@@ -231,8 +250,8 @@ private:
     void voiceChunk(Voice &v, float *L, float *R);
     void modulate(Voice &v, const Layer &ly, const float *src);
     float lfoHz(const Layer &ly, int k, float extra) const;
-    void envGate(Env &e, const int16_t *P, int ei);
-    void envStep(Env &e, int ei, const Voice &v, const int16_t *P, float &tgt, float &k, bool &lin, float rate);
+    void envGate(Env &e, const float *P, int ei);
+    void envStep(Env &e, int ei, const Voice &v, const float *P, float &tgt, float &k, bool &lin, float rate);
     void distortion(Layer &ly, float *L, float *R);
     unsigned char keyCount[128] = {};   /* how often a key is down: a DAW may start a note again before ending it */
     unsigned keyAgain[128] = {};   /* when it came again (the old note-off follows at once, in a DAW) */

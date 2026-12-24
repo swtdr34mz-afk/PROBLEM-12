@@ -330,6 +330,9 @@ bool Problem12Processor::isBusesLayoutSupported(const BusesLayout &layouts) cons
 
 void Problem12Processor::prepareToPlay(double sampleRate, int)
 {
+    std::vector<juce::RangedAudioParameter *> all(&lparam[0][0], &lparam[0][0] + 2 * NLAYER);
+    all.insert(all.end(), std::begin(pparam), std::end(pparam));
+    glide.prepare(sampleRate, all);
     uiMidi.reset(sampleRate);
     engine.setQuality(apvts.getRawParameterValue("quality")->load() > 0.5f ? 1 : 0);
     sentQuality = engine.quality();
@@ -439,27 +442,40 @@ void Problem12Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
         else {
             engine.setProgram(p);
             for (int l = 0; l < 2; l++)
-                for (int i = 0; i < NLAYER; i++)
+                for (int i = 0; i < NLAYER; i++) {
                     sentL[l][i] = p.layer[l][i];
-            for (int i = 0; i < NPROGRAM; i++)
+                    glide.to(l * NLAYER + i, (float)p.layer[l][i], true);      /* (a whole program: no gliding) */
+                }
+            for (int i = 0; i < NPROGRAM; i++) {
                 sentP[i] = p.prog[i];
+                glide.to(2 * NLAYER + i, (float)p.prog[i], true);
+            }
         }
     }
     for (int l = 0; l < 2; l++)
         for (int i = 0; i < NLAYER; i++) {
             int v = (int)std::lround(lparam[l][i]->convertFrom0to1(lparam[l][i]->getValue()));
             if (v != sentL[l][i]) {
-                engine.setParam(l, i, v);
+                if (!glide.to(l * NLAYER + i, (float)v))
+                    engine.setParam(l, i, (float)v);
                 sentL[l][i] = (int16_t)v;
             }
         }
     for (int i = 0; i < NPROGRAM; i++) {
         int v = progValue(i);
         if (v != sentP[i]) {
-            engine.setProgramParam(i, v);
+            if (!glide.to(2 * NLAYER + i, (float)v))
+                engine.setProgramParam(i, (float)v);
             sentP[i] = (int16_t)v;
         }
     }
+    const auto setKnob = [&](int i, float v) {
+        if (i < 2 * NLAYER)
+            engine.setParam(i / NLAYER, i % NLAYER, v);
+        else
+            engine.setProgramParam(i - 2 * NLAYER, v);
+    };
+    glide.settle(setKnob);
     int voices = apvts.getRawParameterValue("voices")->load() > 0.5f ? 12 : 6;
     if (voices != sentVoices) {
         engine.setVoices(voices);
@@ -499,16 +515,19 @@ void Problem12Processor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mi
     uiMidi.removeNextBlockOfMessages(midi, n);
 
     int done = 0;
+    auto render = [&](int from, int len) {
+        glide.render(len, setKnob, [&](int at, int k) { engine.render(L + from + at, R + from + at, k); });
+    };
     for (const auto meta : midi) {
         int at = juce::jlimit(0, n, meta.samplePosition);
         if (at > done) {
-            engine.render(L + done, R + done, at - done);
+            render(done, at - done);
             done = at;
         }
         handleMidi(meta.getMessage());
     }
     if (n > done)
-        engine.render(L + done, R + done, n - done);
+        render(done, n - done);
 
     for (int v = 0; v < MAXV; v++) {
         voiceLevel[v].store(engine.voiceLevel(v), std::memory_order_relaxed);
