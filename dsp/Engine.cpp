@@ -155,7 +155,11 @@ static_assert(NS <= 64, "the ramp");
 /* ------------------------------------------------------------------- setup --- */
 Engine::Engine()
 {
-    programInit(prog);
+    {
+        Program p;
+        programInit(p);
+        prog = p;
+    }
     tab = blepTables();
     bank = &WaveBank::get();
     for (int l = 0; l < 2; l++)
@@ -223,17 +227,17 @@ void Engine::setProgram(const Program &p)
         L_[l].P = prog.layer[l];
     bright = 0.0f;
 }
-void Engine::setParam(int l, int p, int v)
+void Engine::setParam(int l, int p, float v)
 {
     if (l >= 0 && l < 2 && p >= 0 && p < NLAYER)
-        prog.layer[l][p] = (int16_t)v;
+        prog.setLayer(l, p, v);
 }
-void Engine::setProgramParam(int p, int v)
+void Engine::setProgramParam(int p, float v)
 {
     if (p < 0 || p >= NPROGRAM)
         return;
-    int old = prog.prog[p];
-    prog.prog[p] = (int16_t)v;
+    const float old = prog.prog[p];
+    prog.setProg(p, v);
     if (p == G_LAYER_MODE && old != v)
         allOff();
 }
@@ -289,7 +293,7 @@ void Engine::noteOff(int note)
 void Engine::layerKey(int l, int note, float vel, bool down)
 {
     Layer &ly = L_[l];
-    const int16_t *P = ly.P;
+    const float *P = ly.P;
     int at = -1;
     for (int i = 0; i < ly.nKeys; i++)
         if (ly.keys[i] == note)
@@ -355,7 +359,7 @@ void Engine::layerKey(int l, int note, float vel, bool down)
 
 void Engine::playNote(int l, int key, int note, float vel)
 {
-    const int16_t *P = L_[l].P;
+    const float *P = L_[l].P;
     int n = 1;
     if (P[L_UNISON] && key >= K_ARP) {
         n = P[L_UNI_MODE] ? cap(l) : 1;
@@ -422,7 +426,7 @@ int Engine::findVoice(int l)
     return best;
 }
 
-void Engine::envGate(Env &e, const int16_t *P, int ei)
+void Engine::envGate(Env &e, const float *P, int ei)
 {
     static const int DEL[4] = {L_FDEL, L_ADEL, L_ENV3 + E_DEL, L_ENV3 + AUX_N + E_DEL};
     float d = delaySec((float)P[DEL[ei]]);
@@ -432,7 +436,7 @@ void Engine::envGate(Env &e, const int16_t *P, int ei)
 
 void Engine::startVoice(Voice &v, int l, int key, int note, float vel, float det, bool retrig)
 {
-    const int16_t *P = L_[l].P;
+    const float *P = L_[l].P;
     Layer &ly = L_[l];
     bool busy = v.e[E_VCA].st != ES_IDLE && v.layer >= 0;
     {   /* MPE: a note on its own channel starts with that channel's bend, pressure and slide */
@@ -527,7 +531,7 @@ void Engine::releaseVoice(Voice &v)
 void Engine::unisonUpdate(int l, bool newKey, bool keyUp)
 {
     Layer &ly = L_[l];
-    const int16_t *P = ly.P;
+    const float *P = ly.P;
     if (ly.nKeys == 0) {
         stopNote(l, K_UNI);
         ly.anyHeld = false;
@@ -729,7 +733,7 @@ bool Engine::clockBeat(int l) const
 void Engine::clockChunk(int l)
 {
     Layer &ly = L_[l];
-    const int16_t *P = ly.P;
+    const float *P = ly.P;
     float dt = (float)CH / sr;
     ly.bpmNow = hostSync ? (float)hostBpm : (float)P[L_BPM];
     ly.pos += (double)(dt * ly.bpmNow / 60.0f);
@@ -793,7 +797,7 @@ void Engine::arpRebuild(int l)
 void Engine::arpStep(int l)
 {
     Layer &ly = L_[l];
-    const int16_t *P = ly.P;
+    const float *P = ly.P;
     if (ly.arpN == 0)
         return;
     if (ly.arpPlaying >= 0) {
@@ -857,7 +861,7 @@ void Engine::arpStep(int l)
 /* --------------------------------------------------------------- modulation --- */
 float Engine::lfoHz(const Layer &ly, int k, float extra) const
 {
-    const int16_t *P = ly.P;
+    const float *P = ly.P;
     if (P[lfoP(k, LF_SYNC)])
         return ly.bpmNow / 60.0f / LFOSYNC_BEATS[lfoSyncIndex(P[lfoP(k, LF_FREQ)])];
     return lfoHzOf((float)P[lfoP(k, LF_FREQ)] + extra);
@@ -865,7 +869,7 @@ float Engine::lfoHz(const Layer &ly, int k, float extra) const
 
 void Engine::modulate(Voice &v, const Layer &ly, const float *src)
 {
-    const int16_t *P = ly.P;
+    const float *P = ly.P;
     const float *old = v.dst;                    /* (the last chunk's: what modulates the modulation) */
     float d[NMODDST] = {};
     bool pan = false;
@@ -907,11 +911,11 @@ void Engine::modulate(Voice &v, const Layer &ly, const float *src)
     v.panRouted = pan;
 }
 
-void Engine::envStep(Env &e, int ei, const Voice &v, const int16_t *P, float &tgt, float &k, bool &lin, float rate)
+void Engine::envStep(Env &e, int ei, const Voice &v, const float *P, float &tgt, float &k, bool &lin, float rate)
 {
     static const int BASE[4] = {L_FDEL, L_ADEL, L_ENV3 + E_DEL, L_ENV3 + AUX_N + E_DEL};
     static const int REP[4] = {L_FREP, L_AREP, L_ENV3 + E_REP, L_ENV3 + AUX_N + E_REP};
-    const int16_t *Q = P + BASE[ei];             /* delay, attack, decay, sustain, release */
+    const float *Q = P + BASE[ei];             /* delay, attack, decay, sustain, release */
     lin = false;
     /* VCM: all of this card's envelopes a shade quicker or slower - delay, attack, decay and release */
     float dt = (float)CH / sr / v.vcmEnv;
@@ -958,7 +962,7 @@ void Engine::envStep(Env &e, int ei, const Voice &v, const int16_t *P, float &tg
 void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
 {
     Layer &ly = L_[v.layer];
-    const int16_t *P = ly.P;
+    const float *P = ly.P;
     const float dt = (float)CH / sr;
     const int N = CH * os;
     /* VCM: this voice's card (made again only when the amount changes) */
@@ -1243,7 +1247,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
         }
     };
 
-    const int16_t lpfPole4 = P[L_POLE4];
+    const int lpfPole4 = (int) P[L_POLE4];
     const float wk = 2.0f * PI * ics;
     const float wmax = 0.42f * csr;
     const float steal = 1.0f / (0.0045f * csr);
@@ -1509,7 +1513,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
             float want = clampf(ms * 0.001f * sr, 1.0f, (float)dlyN - 4.0f);
             if (D.time < 0.0f)
                 D.time = want;
-            int fv = P[dlyP(k, D_FILT)];
+            const float fv = P[dlyP(k, D_FILT)];
             bool hpMode = P[dlyP(k, D_MODE)] != 0;
             float fc = hpMode ? 20.0f * std::exp2((float)fv * (9.0f / 127.0f)) : 20.0f * std::exp2((float)fv * (10.0f / 127.0f));
             float fk = 1.0f - std::exp(-2.0f * PI * minf(fc, 0.45f * sr) / sr);
@@ -1629,7 +1633,7 @@ void Engine::chunk()
         clockChunk(l);
         /* the layer's free-running LFOs (WAVE RESET off: every voice in step with these) */
         for (int k = 0; k < 4; k++) {
-            const int16_t *P = ly.P;
+            const float *P = ly.P;
             if (P[lfoP(k, LF_SYNC)]) {
                 double cyc = LFOSYNC_BEATS[lfoSyncIndex(P[lfoP(k, LF_FREQ)])];
                 double ph = ly.pos / cyc;
