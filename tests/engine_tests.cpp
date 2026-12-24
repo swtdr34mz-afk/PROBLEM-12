@@ -542,14 +542,14 @@ int main()
             e.setProgram(LEGACY[(k + 1) % N]);
             go(2400);
             e.noteOff(60); e.noteOff(64);
-            go(48000 * 12);
+            go(48000 * 15);     /* (12 s, and VCM's slower cards up to a fifth longer) */
             int a = e.voicesSounding();
             e.allOff(); go(256);
             e.setProgram(LEGACY[(k + 1) % N]);
             e.noteOn(60, 0.8f); e.noteOn(64, 0.8f);
             go(7200);
             e.noteOff(60); e.noteOff(64);
-            go(48000 * 12);
+            go(48000 * 15);
             int b = e.voicesSounding();
             { char w[160]; std::snprintf(w, sizeof w, "patch %d -> %d while keys are held: %d voices still sound (%d without the change)", k, (k + 1) % N, a, b); check(a <= b, w); }
         }
@@ -660,6 +660,48 @@ int main()
         CHECK(own > 1.0, "MPE: the note's own bend did nothing (%.3f)", own);
         CHECK(slide > 0.1, "MPE: the note's own slide did nothing (%.3f)", slide);
         CHECK(off > 1.0, "MPE off: a bend should move every note (%.3f)", off);
+    }
+    /* VCM reaches the attack, the decay and the release, not only the delay: the same note on eight voices, one after the
+     * other. Only the amp envelope moves (one sine, filters open), and the time between two points of its own curve is
+     * taken, so the cards' level and cutoff do not count */
+    for (int stage = 0; stage < 3; stage++) {
+        static const char *NAME[3] = {"attack", "decay", "release"};
+        double spread[2] = {};
+        for (int vcm = 0; vcm < 2; vcm++) {
+            Program p;
+            programInit(p);
+            int16_t *L = p.layer[0];
+            for (int o = 0; o < 4; o++) L[oscP(o, O_SHAPE)] = o ? SH_OFF : SH_SINE;
+            L[oscP(0, O_LEVEL)] = 127;
+            L[L_CUTOFF] = 164; L[L_RESO] = 0; L[L_FENV_AMT] = 0; L[L_HPF_CUT] = 0;
+            L[L_VCM] = (int16_t)(vcm ? 127 : 0);
+            L[L_ADEL] = 0; L[L_AATT] = (int16_t)(stage == 0 ? 80 : 0); L[L_ADEC] = (int16_t)(stage == 1 ? 80 : 0);
+            L[L_ASUS] = (int16_t)(stage == 1 ? 0 : 127); L[L_AREL] = (int16_t)(stage == 2 ? 80 : 0);
+            Engine e;
+            e.prepare(48000.0); e.setProgram(p);
+            double lo = 1e9, hi = 0;
+            for (int n = 0; n < 8; n++) {
+                std::vector<float> x(48000 * 5), y(x.size());
+                auto go = [&](size_t a, size_t b) { for (size_t i = a; i < b; i += 64) e.render(x.data() + i, y.data() + i, (int)std::min((size_t)64, b - i)); };
+                e.noteOn(72, 0.8f);
+                const size_t from = stage == 2 ? 24000 : 0;
+                go(0, from);
+                if (stage == 2) e.noteOff(72);
+                go(from, x.size());
+                std::vector<double> r;                  /* its level, every 2 ms over 10 ms */
+                for (size_t i = from; i + 480 < x.size(); i += 96) { double q = 0; for (size_t k = 0; k < 480; k++) q += (double)x[i + k] * x[i + k] + (double)y[i + k] * y[i + k]; r.push_back(std::sqrt(q)); }
+                const double top = *std::max_element(r.begin(), r.end());
+                size_t a = 0, b = 0;
+                if (stage == 0) { while (r[a] < 0.2 * top) a++; b = a; while (r[b] < 0.8 * top) b++; }
+                else { a = (size_t)(std::max_element(r.begin(), r.end()) - r.begin()); while (a < r.size() && r[a] > 0.8 * top) a++; b = a; while (b < r.size() && r[b] > 0.1 * top) b++; }
+                lo = std::min(lo, (double)(b - a)); hi = std::max(hi, (double)(b - a));
+                if (stage != 2) e.noteOff(72);
+                go(0, 48000);
+            }
+            spread[vcm] = hi / std::max(1.0, lo) - 1.0;
+        }
+        std::printf("  VCM, %s: the voices up to %.1f %% apart, with VCM at 0 %.1f %%\n", NAME[stage], 100 * spread[1], 100 * spread[0]);
+        CHECK(spread[1] > 0.08 && spread[0] < 0.03, "VCM reaches the %s (%.3f, VCM off %.3f)", NAME[stage], spread[1], spread[0]);
     }
     std::printf("\n%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
