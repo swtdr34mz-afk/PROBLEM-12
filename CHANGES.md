@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 2.5
 - VCM: every voice's envelopes now run a shade quicker or slower in attack, decay and release too, as on real voice cards. Before, only the delay did. Chords breathe a little more; with VCM at 0 everything sounds as before
 
 ## 2.4
