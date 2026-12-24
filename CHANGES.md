@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 2.6
 - Turning a knob or automating it is smooth now: volume, pan, envelope amounts and the delays no longer move in small steps <!-- no-announce -->
 
 ## 2.5
