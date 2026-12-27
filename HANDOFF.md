@@ -21,3 +21,4 @@
 
 ## Next step
 - Listen for feedback on the new look.
+- The version the DAW shows comes from `VERSION` (CMakeLists.txt reads it before `project()`).
