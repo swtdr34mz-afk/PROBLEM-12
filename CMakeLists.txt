@@ -15,7 +15,9 @@ if(WIN32)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
-project(PROBLEM12 VERSION 1.0.0 LANGUAGES C CXX)
+# the version the DAW shows: the release's (it said 1.0.0 for good)
+file(STRINGS VERSION P12_VERSION LIMIT_COUNT 1)
+project(PROBLEM12 VERSION ${P12_VERSION} LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
