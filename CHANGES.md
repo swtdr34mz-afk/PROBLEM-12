@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 2.8
 - The DAW shows the right version (it said 1.0.0 in every release). <!-- no-announce -->
 
 ## 2.7
