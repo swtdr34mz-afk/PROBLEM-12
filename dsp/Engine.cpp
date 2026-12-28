@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
 #include "Engine.h"
+#include "EnvReach.h"
 #include <algorithm>
 
 #ifndef RES_TOP_CUT
@@ -1107,7 +1108,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro)
     famt += (famt >= 0.0f ? 1.0f : -1.0f) * v.vel * (float)P[L_FVEL];
     famt = clampf(famt, -127.0f, 127.0f);
     tgt[S_CUT] = v.kn[0][1] + d[MD_LPF_CUT] * (164.0f / 127.0f) + (float)P[L_KEYAMT] / 64.0f * keyS + (mpe && v.ch >= 2 ? v.mslide * 2.0f : ctl[10]) * 36.0f + v.vcmCut;
-    tgt[S_ENV] = famt / 127.0f * 144.0f;
+    tgt[S_ENV] = famt / 127.0f * 144.0f + swtd_reach_more(&ENV_REACH, (float)P[L_FENV_AMT]);
     tgt[S_RES] = clampf(v.kn[1][1] + d[MD_LPF_RES] + v.vcmRes * 127.0f, 0.0f, 127.0f) / 127.0f;
     tgt[S_HPF] = (float)P[L_HPF_CUT] + d[MD_HPF_CUT] + (float)P[L_HPF_KEY] / 64.0f * keyS * (127.0f / 120.0f);
     tgt[S_HRES] = clampf((float)P[L_HPF_RES] + d[MD_HPF_RES], 0.0f, 140.0f) / 127.0f;
