@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 12) */
 #include "Presets.h"
+#include "EnvReach.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -392,6 +393,7 @@ Program trimmed(int i)
             v = 127.0f;
         }
         p.layer[l][L_PGM_VOL] = (int16_t)std::round(v);
+        p.layer[l][L_FENV_AMT] = (int16_t)swtd_reach_upgrade(&ENV_REACH, (float)p.layer[l][L_FENV_AMT]);   /* (made with the envelope's shorter reach: the same sound on the longer one) */
     }
     return p;
 }
